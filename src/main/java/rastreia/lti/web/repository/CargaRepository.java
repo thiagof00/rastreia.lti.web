@@ -17,9 +17,12 @@ public interface CargaRepository extends JpaRepository<Carga, Long> {
 
     List<Carga> findByClienteIdAndStatusOrderByCriadoEmDesc(Long idCliente, Status_transporte status);
 
-    @EntityGraph(attributePaths = { "invoices", "notas", "pos", "etapas" })
+    @EntityGraph(attributePaths = { "invoices", "notas", "pos", "etapas", "etapas.caminhao", "etapas.carreta",
+            "etapas.motorista" })
     Optional<Carga> findByIdAndClienteId(Long id, Long clienteId);
 
     List<Carga> findByClienteIdOrderByCriadoEmDesc(Long idCliente);
+
+    long countByStatus(Status_transporte status);
 
 }

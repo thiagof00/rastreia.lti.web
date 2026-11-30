@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout(~{::content})}">
+
+<body>
+    <th:block th:fragment="content">
+        <main class="content">
+            <form th:action="@{/cargas/{id}/etapas(id=${carga.id})}" method="post" class="form-card">
+                <div class="form-card-header">
+                    <div>
+                        <div class="form-card-title"><i class="ti ti-map-pin"></i> Nova etapa</div>
+                        <div class="form-card-subtitle"
+                            th:text="|Carga ${carga.id_lti}: ${carga.origem} → ${carga.destino_final} (atualmente em ${carga.localidade})|">
+                            Carga</div>
+                    </div>
+                    <a class="btn btn-ghost btn-sm" th:href="@{/cargas}">Voltar</a>
+                </div>
+
+                <div class="form-card-body">
+                    <div class="alert alert-error show" role="alert" th:if="${erro}" th:text="${erro}"></div>
+                    <div class="fields-grid">
+                        <div class="field">
+                            <label class="field-label" for="idCaminhao">Caminhão <span class="req">*</span></label>
+                            <div class="input-wrap">
+                                <select id="idCaminhao" name="idCaminhao" class="filter-select" required>
+                                    <option th:each="c : ${caminhoes}" th:value="${c.id}"
+                                        th:selected="${c.id == caminhaoAtualId}"
+                                        th:text="|${c.placa} (${c.marca} ${c.modelo})|">ABC1D23</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="idCarreta">Carreta</label>
+                            <div class="input-wrap">
+                                <select id="idCarreta" name="idCarreta" class="filter-select">
+                                    <option value="">Sem carreta</option>
+                                    <option th:each="c : ${carretas}" th:value="${c.id}"
+                                        th:selected="${c.id == carretaAtualId}" th:text="|${c.placa} (${c.tipo})|">
+                                    </option>
+                                    XYZ9K88</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="idMotorista">Motorista <span class="req">*</span></label>
+                            <div class="input-wrap">
+                                <select id="idMotorista" name="idMotorista" class="filter-select" required>
+                                    <option th:each="m : ${motoristas}" th:value="${m.id}"
+                                        th:selected="${m.id == motoristaAtualId}" th:text="|${m.nome} ${m.sobrenome}|">
+                                        Motorista</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="proximaParada">Próxima parada <span
+                                    class="req">*</span></label>
+                            <div class="input-wrap">
+                                <input type="text" id="proximaParada" name="proximaParada" maxlength="100" required
+                                    autofocus>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="observacoes">Observações</label>
+                            <div class="input-wrap">
+                                <textarea id="observacoes" name="observacoes" rows="3"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-footer">
+                    <span></span>
+                    <div class="form-footer-right">
+                        <a class="btn btn-cancel" th:href="@{/cargas}">Cancelar</a>
+                        <button type="submit" class="btn btn-submit">Registrar etapa</button>
+                    </div>
+                </div>
+            </form>
+        </main>
+    </th:block>
+</body>
+
+</html>
