@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout(~{::content})}">
+
+<body>
+    <th:block th:fragment="content">
+        <main class="content-formCarga">
+            <form th:action="@{/nova-carga}" method="post" class="form-card">
+                <div class="form-card-header">
+                    <div>
+                        <div class="form-card-title"><i class="ti ti-user-plus"></i> Cadastro de carga</div>
+                        <div class="form-card-subtitle">Preencha os dados da nova carga.</div>
+                    </div>
+                    <a class="btn btn-ghost btn-sm" th:href="@{/cargas}">Voltar</a>
+                </div>
+
+                <div class="form-card-body">
+                    <div class="alert alert-error show" role="alert" th:if="${erro}" th:text="${erro}"></div>
+                    <div class="alert alert-success show" role="status" th:if="${sucesso}" th:text="${sucesso}"></div>
+                    <div class="fields-grid">
+
+                        <div class="field">
+                            <label class="field-label" for="origem">Origem <span class="req">*</span></label>
+                            <div class="input-wrap">
+                                <i class="ti ti-map-2 icon-left"></i>
+                                <input type="text" id="origem" name="origem" maxlength="100" required>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="destinoFinal">Destino final <span
+                                    class="req">*</span></label>
+                            <div class="input-wrap">
+                                <i class="ti ti-map-check icon-left"></i>
+                                <input type="text" id="destinoFinal" name="destinoFinal" maxlength="100" required>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="idLti">ID LTI</label>
+                            <div class="input-wrap">
+                                <i class="ti ti-id icon-left"></i>
+                                <input type="text" id="idLti" name="idLti" maxlength="20">
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="pesoTotal">Peso total <span class="req">*</span></label>
+                            <div class="input-wrap">
+                                <i class="ti ti-weight icon-left"></i>
+                                <input type="number" id="pesoTotal" name="pesoTotal" step="0.01" min="0" required>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="localidade">Localidade atual</label>
+                            <div class="input-wrap">
+                                <i class="ti ti-map-pin-down icon-left"></i>
+                                <input type="text" id="localidade" name="localidade" maxlength="100">
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label class="field-label" for="idCliente">Cliente <span class="req">*</span></label>
+                            <div class="input-wrap">
+                                <i class="ti ti-user-dollar icon-left"></i>
+                                <select id="idCliente" name="idCliente" class="filter-input" required>
+                                    <option th:each="cliente : ${clientes}" th:value="${cliente.id}"
+                                        th:text="|CNPJ ${cliente.cnpj} - ${cliente.razao_social}|"></option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label class="field-label" for="idCaminhao">Caminhão <span class="req">*</span></label>
+                            <div class="input-wrap">
+                                <i class="ti ti-tir icon-left"></i>
+                                <select id="idCaminhao" name="etapas[0].idCaminhao" class="filter-select" required>
+                                    <option th:each="caminhao : ${caminhoes}" th:value="${caminhao.id}"
+                                        th:text="|Placa ${caminhao.placa} - ${caminhao.marca}|"></option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="idCarreta">Carreta</label>
+                            <div class="input-wrap">
+                                <i class="ti ti-truck icon-left"></i>
+                                <select id="idCarreta" name="etapas[0].idCarreta" class="filter-select">
+                                    <option value="">Sem carreta</option>
+                                    <option th:each="carreta : ${carretas}" th:value="${carreta.id}"
+                                        th:data-peso-max="${carreta.pesoMax}"
+                                        th:text="|Placa ${carreta.placa} - Tipo ${carreta.tipo} - P.Máx ${carreta.pesoMax}|">
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="idMotorista">Motorista <span class="req">*</span></label>
+                            <div class="input-wrap">
+                                <i class="ti ti-user icon-left"></i>
+                                <select id="idMotorista" name="etapas[0].idMotorista" class="filter-select" required>
+                                    <option th:each="motorista : ${motoristas}" th:value="${motorista.id}"
+                                        th:text="|${motorista.nome} ${motorista.sobrenome}|"></option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="observacoes">Observações da etapa</label>
+                            <div class="input-wrap">
+                                <i class="ti ti-note invoice icon-left"></i>
+                                <input type="text" id="observacoes" name="etapas[0].observacoes">
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label class="field-label">Invoices</label>
+                            <div id="lista-invoice">
+                                <div class="input-wrap linha-item">
+                                    <i class="ti ti-file-dots icon-left"></i>
+                                    <input type="text" name="numerosInvoice" placeholder="Número da invoice">
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-ghost btn-sm" data-add="lista-invoice">Adicionar
+                                invoice</button>
+                        </div>
+
+                        <div class="field">
+                            <label class="field-label">Notas fiscais</label>
+                            <div id="lista-nfe">
+                                <div class="input-wrap linha-item">
+                                    <i class="ti ti-file-dots icon-left"></i>
+                                    <input type="text" name="numerosNfe" placeholder="Número da nota">
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-ghost btn-sm" data-add="lista-nfe">Adicionar
+                                nota</button>
+                        </div>
+
+                        <div class="field">
+                            <label class="field-label">Pedidos (PO)</label>
+                            <div id="lista-po">
+                                <div class="input-wrap linha-item">
+                                    <i class="ti ti-file-dots icon-left"></i>
+                                    <input type="text" name="numerosPo" placeholder="Número do pedido">
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-ghost btn-sm" data-add="lista-po">Adicionar
+                                pedido</button>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="form-footer">
+                    <span></span>
+                    <div class="form-footer-right">
+                        <a class="btn btn-cancel" th:href="@{/cargas}">Cancelar</a>
+                        <button type="submit" class="btn btn-submit">Cadastrar carga</button>
+                    </div>
+                </div>
+            </form>
+        </main>
+
+        <script>
+
+            document.querySelector('form.form-card').addEventListener('submit', function (e) {
+                var select = document.getElementById('idCarreta');
+                var opcao = select.options[select.selectedIndex];
+                if (!opcao || !opcao.value) return;
+
+                var pesoMax = parseFloat(opcao.dataset.pesoMax);
+                var pesoTotal = parseFloat(document.getElementById('pesoTotal').value);
+
+                if (!isNaN(pesoMax) && !isNaN(pesoTotal) && pesoTotal > pesoMax) {
+                    var msg = 'O peso total (' + pesoTotal + ') é maior que o peso máximo da carreta (' + pesoMax + ').\n\nTem certeza de que deseja continuar?';
+                    if (!confirm(msg)) {
+                        e.preventDefault();
+                    }
+                }
+            });
+
+            document.querySelectorAll('[data-add]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var lista = document.getElementById(btn.dataset.add);
+                    var linha = lista.querySelector('.linha-item').cloneNode(true);
+                    var input = linha.querySelector('input');
+                    input.value = '';
+
+                    var remover = document.createElement('button');
+                    remover.type = 'button';
+                    remover.className = 'btn btn-ghost btn-sm';
+                    remover.title = 'Remover';
+                    remover.innerHTML = '<i class="ti ti-x"></i>';
+                    remover.addEventListener('click', function () {
+                        linha.remove();
+                    });
+
+                    linha.appendChild(remover);
+                    lista.appendChild(linha);
+                    input.focus();
+                });
+            });
+        </script>
+    </th:block>
+</body>
+
+</html>

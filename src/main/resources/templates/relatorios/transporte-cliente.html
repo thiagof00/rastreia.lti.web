@@ -1,0 +1,185 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="janelas">
+    <dialog id="transporte-filtros" class="transporte-dialog" aria-labelledby="transporte-filtros-titulo">
+        <form id="transporte-form" th:action="@{/relatorios/transportes-por-cliente}">
+            <h2 id="transporte-filtros-titulo">Transportes por cliente</h2>
+            <p data-explicacao-periodo>O período considera a data de criação do transporte.</p>
+            <label class="field transporte-campo-rota" hidden>
+                <span>ID do transporte</span>
+                <input type="text" name="transporteId" inputmode="numeric" pattern="[1-9][0-9]*" maxlength="19" disabled>
+            </label>
+            <div class="fields-grid">
+                <label class="field" hidden>Motorista
+                    <select name="motoristaId" disabled><option value="">Selecione um motorista</option></select>
+                </label>
+                <label class="field" hidden>Caminhão
+                    <select name="caminhaoId" disabled><option value="">Selecione um caminhão</option></select>
+                </label>
+                <label class="field" hidden>Carreta
+                    <select name="carretaId" disabled><option value="">Selecione uma carreta</option></select>
+                </label>
+                <label class="field">Cliente
+                    <select name="cliente"><option value="">Todos os clientes</option></select>
+                </label>
+                <label class="field">Período
+                    <select name="periodo">
+                        <option value="todo">Todo o período</option>
+                        <option value="mes">Mês e ano</option>
+                        <option value="intervalo">Intervalo de datas</option>
+                    </select>
+                </label>
+                <label id="transporte-mes" hidden>Mês e ano <input name="mes" type="month" disabled></label>
+                <label id="transporte-inicio" hidden>Data inicial <input name="inicio" type="date" disabled></label>
+                <label id="transporte-fim" hidden>Data final <input name="fim" type="date" disabled></label>
+                <label class="field">Status
+                    <select name="status">
+                        <option value="">Todos</option>
+                        <option value="aberto">Aberto</option>
+                        <option value="em_andamento">Em andamento</option>
+                        <option value="entregue">Entregue</option>
+                        <option value="cancelado">Cancelado</option>
+                    </select>
+                </label>
+                <label class="field transporte-campo-rota">
+                    <span>Origem</span>
+                    <input type="text" name="origem" maxlength="100">
+                </label>
+                <label class="field transporte-campo-rota">
+                    <span>Destino</span>
+                    <input type="text" name="destino" maxlength="100">
+                </label>
+            </div>
+            <p id="transporte-erro" role="alert"></p>
+            <div class="form-footer-right">
+                <button class="btn btn-outline" type="button" data-fechar>Cancelar</button>
+                <button class="btn btn-primary" type="submit" disabled>Gerar relatório</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="transporte-previa" class="transporte-dialog transporte-previa" aria-labelledby="transporte-previa-titulo">
+        <section id="transporte-impressao">
+            <h2 id="transporte-previa-titulo">Transportes por cliente</h2>
+            <p id="transporte-resumo"></p>
+            <p id="transporte-quantidade"></p>
+            <div id="transporte-visualizacao"></div>
+            <table>
+                <thead><tr data-colunas-transportes>
+                    <th>ID</th><th>Código LTI</th><th>Cliente</th><th>Criado em</th>
+                    <th>Origem</th><th>Destino</th><th>Peso total</th><th>Status</th>
+                </tr><tr data-colunas-etapas hidden>
+                    <th>ID da etapa</th><th>Observações</th><th>Criada em</th><th>Atualizada em</th>
+                </tr><tr data-colunas-motorista hidden>
+                    <th>ID da etapa</th><th>ID do transporte</th><th>Observações</th><th>Criada em</th><th>Status atual do transporte</th>
+                </tr><tr data-colunas-pedidos hidden>
+                    <th>ID do pedido</th><th>Número</th><th>Série</th><th>Data de emissão</th>
+                </tr><tr data-colunas-nfe hidden>
+                    <th>ID da NF-e</th><th>Número</th><th>Série</th>
+                </tr><tr data-colunas-tabela hidden></tr></thead>
+                <tbody id="transporte-linhas"></tbody>
+            </table>
+        </section>
+        <p id="transporte-aviso-impressao" role="status"></p>
+        <div class="form-footer-right transporte-acoes">
+            <button class="btn btn-outline" type="button" data-fechar>Fechar</button>
+            <button class="btn btn-primary" type="button" id="transporte-imprimir">Imprimir ou salvar em PDF</button>
+        </div>
+    </dialog>
+    <style>
+        .transporte-dialog {
+            margin: auto;
+            width: min(680px, 94vw);
+            max-height: 85vh;
+            padding: 24px;
+            overflow: auto;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--surface);
+            color: var(--text-1);
+        }
+        .transporte-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+        .transporte-dialog h2, .transporte-dialog p, .transporte-dialog table { margin-bottom: 14px; }
+        .transporte-dialog [hidden] { display: none; }
+        #transporte-filtros .transporte-campo-rota {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .transporte-dialog .form-footer-right {
+            justify-content: flex-end;
+            flex-wrap: wrap;
+        }
+        .transporte-dialog .form-footer-right .btn-primary {
+            width: auto;
+        }
+        .transporte-previa { width: min(1150px, 94vw); }
+        .transporte-previa th { position: static; }
+        #transporte-visualizacao:not(:empty) { margin-block-end: 20px; }
+        .transporte-timeline {
+            list-style: none;
+            padding-inline-start: 22px;
+            border-inline-start: 2px solid var(--purple-500);
+        }
+        .transporte-timeline li { position: relative; margin-block-end: 12px; }
+        .transporte-timeline li::before {
+            content: "";
+            position: absolute;
+            inset-inline-start: -28px;
+            inset-block-start: 5px;
+            width: 10px;
+            height: 10px;
+            background: var(--purple-500);
+            border-radius: 50%;
+        }
+        .transporte-timeline li p { margin: 4px 0; }
+        .transporte-timeline-painel {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 24px;
+            align-items: start;
+        }
+        .transporte-timeline-grafico {
+            margin: 0;
+            padding: 14px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+        .transporte-timeline-grafico figcaption { font-weight: 600; margin-block-end: 8px; }
+        .transporte-timeline-grafico svg { display: block; width: 100%; }
+        .transporte-timeline-grafico text { fill: currentColor; font-size: 14px; }
+        .timeline-eixos { fill: none; stroke: currentColor; opacity: .6; }
+        .timeline-trajeto { fill: none; stroke: var(--purple-500); stroke-width: 2; }
+        .timeline-ponto { fill: var(--purple-500); stroke: var(--surface); stroke-width: 2; }
+        @media (max-width: 800px) {
+            .transporte-timeline-painel { grid-template-columns: 1fr; }
+        }
+        .transporte-pizza {
+            width: min(190px, 100%);
+            aspect-ratio: 1;
+            border-radius: 50%;
+            margin-block: 10px;
+        }
+        .transporte-legenda, .transporte-barras { list-style: none; padding: 0; }
+        .transporte-legenda li { padding-inline-start: 8px; border-inline-start: 6px solid; margin-block: 6px; }
+        .transporte-barras li { display: grid; gap: 4px; margin-block: 8px; }
+        .transporte-barras progress { width: min(100%, 520px); accent-color: var(--purple-500); }
+    </style>
+    <style id="estilo-grafico-produtividade">
+        .grafico-produtividade { margin-block: 16px 24px; }
+        .grafico-produtividade h3 { margin-block: 0 12px; }
+        .grafico-produtividade-grupo { margin-block: 12px; break-inside: avoid; }
+        .grafico-produtividade-serie { display: grid; gap: 4px; margin-block: 6px; }
+        .grafico-produtividade-trilho {
+            display: block;
+            max-width: 640px;
+            border: 1px solid #8888;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .grafico-produtividade-trilho > span {
+            display: block;
+            border-block-start: 10px solid #7561d1;
+        }
+        .grafico-produtividade-serie.transportes .grafico-produtividade-trilho > span {
+            border-block-start-color: #168d86;
+        }
+    </style>
+</th:block>

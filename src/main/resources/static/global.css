@@ -105,7 +105,17 @@
   --blue-600: #A9D5FF;
 }
 
-[data-tema="escuro"] :is(.btn-primary, .btn-submit, .page-btn.active, .demo-btn.active, .selector-item.selected .selector-check) {
+[data-tema="escuro"] :is(.btn-primary, .btn-submit) {
+  background: var(--purple-500);
+  border-color: var(--purple-500);
+  color: #21183B;
+}
+
+[data-tema="escuro"] :is(.btn-primary, .btn-submit):hover {
+  background: var(--purple-700);
+}
+
+[data-tema="escuro"] :is(.page-btn.active, .demo-btn.active, .selector-item.selected .selector-check) {
   color: #21183B;
 }
 
@@ -121,11 +131,11 @@
   color: var(--green-600);
 }
 
-[data-tema="escuro"] .radio-option.status-ocioso input:checked + .radio-label {
+[data-tema="escuro"] .radio-option.status-ocioso input:checked+.radio-label {
   color: var(--green-600);
 }
 
-[data-tema="escuro"] .radio-option.status-manut input:checked + .radio-label {
+[data-tema="escuro"] .radio-option.status-manut input:checked+.radio-label {
   color: var(--blue-600);
 }
 
@@ -152,8 +162,46 @@
   outline-offset: -2px;
 }
 
-.theme-toggle[aria-pressed="true"] {
-  color: var(--purple-500);
+.theme-toggle .theme-track {
+  display: flex;
+  flex: 0 0 52px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--gray-200);
+}
+
+.theme-toggle .theme-thumb {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-1);
+  transition: transform var(--tr);
+}
+
+.theme-thumb i {
+  font-size: 14px;
+}
+
+.theme-thumb .ti-moon,
+.theme-toggle[aria-checked="true"] .ti-sun {
+  display: none;
+}
+
+.theme-toggle[aria-checked="true"] .theme-thumb {
+  transform: translateX(25px);
+}
+
+.theme-toggle[aria-checked="true"] .ti-moon {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle .theme-thumb {
+    transition: none;
+  }
 }
 
 html {
@@ -169,6 +217,7 @@ body {
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  overflow: hidden;
 }
 
 /* o elemento filho direto do <body> precisa ocupar tudo */
@@ -307,12 +356,24 @@ tbody tr:hover .row-actions {
 .content {
   flex: 1;
   overflow-y: auto;
-  /* scroll vertical aqui */
   overflow-x: hidden;
   padding: 22px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
   min-height: 0;
-  /* essencial — sem isso o flex ignora o overflow */
 }
+
+.content-formCarga {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 22px 26px;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+}
+
 
 /* ═══════════════════════════════════════════
    SCREENS
@@ -755,6 +816,10 @@ tbody tr:hover .row-actions {
   color: var(--text-3);
 }
 
+.search-wrap-expanded .search-input {
+  width: clamp(200px, 24vw, 280px);
+}
+
 /* ══ Topbar ══ */
 .topbar {
   height: var(--topbar-h);
@@ -954,6 +1019,7 @@ tbody tr:hover .row-actions {
   position: relative;
   z-index: 1;
   animation: loginIn 0.5s cubic-bezier(.22, .68, 0, 1.2) both;
+  overflow-y: hidden;
 }
 
 .login-logo {
@@ -1455,8 +1521,7 @@ textarea {
 .filter-select,
 .filter-input {
   font-family: var(--font);
-  font-size: 12px;
-  padding: 5px 10px;
+  padding-left: 32px;
   background: var(--surface);
   border: 1px solid var(--border-md);
   border-radius: 7px;
@@ -1490,7 +1555,6 @@ textarea {
   background: var(--gray-50);
   border: 1px solid var(--border-md);
   border-radius: var(--radius);
-  padding: 9px 16px;
   outline: none;
   transition: border-color var(--tr), box-shadow var(--tr);
   appearance: none;
@@ -1636,7 +1700,25 @@ textarea::placeholder {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
+  animation: fadeUp 0.35s ease both;
+  animation-delay: 0.25s;
+  flex-shrink: 0;
 }
+
+
+.card :is(.table-wrap, table, tbody) {
+  max-height: none;
+}
+
+.card .pagination-btns {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.card a.page-btn {
+  text-decoration: none;
+}
+
 
 .card-header {
   padding: 14px 18px;
@@ -1663,10 +1745,7 @@ textarea::placeholder {
   animation-delay: 0.20s;
 }
 
-.card {
-  animation: fadeUp 0.35s ease both;
-  animation-delay: 0.25s;
-}
+
 
 /* ══ Stats row ══ */
 .stats-row {
@@ -1717,15 +1796,7 @@ textarea::placeholder {
   margin-bottom: 2px;
 }
 
-/* ══ Card ══ */
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  overflow: hidden;
-  animation: fadeUp .3s ease both;
-}
+
 
 .card-title {
   font-size: 14px;
@@ -1761,7 +1832,6 @@ table {
   max-height: 40vh;
   width: 100%;
 }
-
 
 table {
   width: 100%;
@@ -2559,16 +2629,7 @@ thead th .sort-icon {
   margin-top: 1px;
 }
 
-/* ── Scrollable content area ── */
-.content {
-  flex: 1;
-  overflow-y: auto;
-  /* scroll vertical aqui */
-  overflow-x: hidden;
-  padding: 22px 26px;
-  min-height: 0;
-  /* essencial — sem isso o flex ignora o overflow */
-}
+
 
 /* ── Section header ── */
 .section-head {
@@ -2727,15 +2788,6 @@ thead th .sort-icon {
 }
 
 /* ══ Content area ══ */
-.content {
-  flex: 1;
-  overflow-y: auto;
-  padding: 22px 26px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-height: 0;
-}
 
 .content::-webkit-scrollbar {
   width: 5px;
@@ -2769,4 +2821,105 @@ thead th .sort-icon {
 .si-teal {
   background: var(--teal-50);
   color: var(--teal-600);
+}
+
+/* Personalização da ScrollBar */
+/* Chrome, Edge e Safari */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #e8e3dd;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c9c1b8;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #aaa096;
+}
+
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #c9c1b8 #e8e3dd;
+}
+
+.btn.btn-primary {
+  background: var(--purple-500);
+  color: #fff;
+  border-color: var(--purple-700);
+}
+
+.btn.btn-primary:hover {
+  background: var(--purple-700);
+}
+
+/* MODO ESCURO */
+html[data-tema="escuro"] .btn.btn-primary {
+  background: var(--purple-500);
+  color: #21183B;
+  border-color: var(--purple-700);
+}
+
+html[data-tema="escuro"] .btn.btn-primary:hover {
+  background: var(--purple-700);
+}
+
+.linha-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.linha-item input {
+  flex: 1;
+}
+
+.detalhe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.detalhe-label {
+  font-size: 12px;
+  opacity: .7;
+  margin-bottom: 4px;
+}
+
+.detalhe-valor {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.detalhe-secao {
+  margin-top: 24px;
+}
+
+.detalhe-titulo {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.detalhe-tag {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid rgba(128, 128, 128, .4);
+  border-radius: 999px;
+  font-size: 12px;
+  margin: 0 6px 6px 0;
+}
+
+.detalhe-vazio {
+  font-size: 13px;
+  opacity: .6;
 }
