@@ -148,4 +148,8 @@ public class Usuario {
         this.tipo_usuario = tipo_usuario;
     }
 
+    public Cliente getCliente() {
+        return cliente;
+    }
+
 }
