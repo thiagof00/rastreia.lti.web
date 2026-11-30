@@ -17,7 +17,14 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
+import rastreia.lti.web.models.Caminhao;
 import rastreia.lti.web.models.Carga;
+import rastreia.lti.web.models.Carreta;
+import rastreia.lti.web.models.EtapaTransporte;
+import rastreia.lti.web.models.Invoice;
+import rastreia.lti.web.models.Motorista;
+import rastreia.lti.web.models.Nfe;
+import rastreia.lti.web.models.Po;
 import rastreia.lti.web.models.Usuario;
 import rastreia.lti.web.models.enums.Status_transporte;
 import rastreia.lti.web.repository.CargaRepository;
@@ -62,6 +69,92 @@ public class RestAppController {
                     c.getStatus(),
                     c.getCriadoEm(),
                     c.getAtualizadoEm());
+        }
+    }
+
+    public record CaminhaoDTO(String placa, String marca, String modelo) {
+
+        public static CaminhaoDTO from(Caminhao c) {
+            return c == null ? null : new CaminhaoDTO(c.getPlaca(), c.getMarca(), c.getModelo());
+        }
+    }
+
+    public record CarretaDTO(String placa, String tipo, Double pesoMax, Double metragem) {
+
+        public static CarretaDTO from(Carreta c) {
+            return c == null ? null : new CarretaDTO(c.getPlaca(), c.getTipo(), c.getPesoMax(), c.getMetragem());
+        }
+    }
+
+    public record MotoristaDTO(String nome, String sobrenome) {
+
+        public static MotoristaDTO from(Motorista m) {
+            return m == null ? null : new MotoristaDTO(m.getNome(), m.getSobrenome());
+        }
+    }
+
+    public record NotaDTO(String numero, String serie) {
+
+        public static NotaDTO from(Nfe n) {
+            return new NotaDTO(n.getNumero(), n.getSerie());
+        }
+    }
+
+    public record EtapaDTO(
+            Long id,
+            CaminhaoDTO caminhao,
+            CarretaDTO carreta,
+            MotoristaDTO motorista,
+            String proximaParada,
+            String ultimaLocalidade,
+            String observacoes,
+            LocalDateTime criadoEm,
+            LocalDateTime atualizadoEm) {
+
+        public static EtapaDTO from(EtapaTransporte e) {
+            return new EtapaDTO(
+                    e.getId(),
+                    CaminhaoDTO.from(e.getCaminhao()),
+                    CarretaDTO.from(e.getCarreta()),
+                    MotoristaDTO.from(e.getMotorista()),
+                    e.getProx_parada(),
+                    e.getUltima_localidade(),
+                    e.getObservacoes(),
+                    e.getCriadoEm(),
+                    e.getAtualizadoEm());
+        }
+    }
+
+    public record CargaDetalheDTO(
+            Long id,
+            String idLti,
+            String origem,
+            String destinoFinal,
+            Double pesoTotal,
+            String localidade,
+            Status_transporte status,
+            LocalDateTime criadoEm,
+            LocalDateTime atualizadoEm,
+            List<String> invoices,
+            List<NotaDTO> notas,
+            List<String> pedidos,
+            List<EtapaDTO> etapas) {
+
+        public static CargaDetalheDTO from(Carga c) {
+            return new CargaDetalheDTO(
+                    c.getId(),
+                    c.getId_lti(),
+                    c.getOrigem(),
+                    c.getDestino_final(),
+                    c.getPeso_total(),
+                    c.getLocalidade(),
+                    c.getStatus(),
+                    c.getCriadoEm(),
+                    c.getAtualizadoEm(),
+                    c.getInvoices().stream().map(Invoice::getNumero).toList(),
+                    c.getNotas().stream().map(NotaDTO::from).toList(),
+                    c.getPos().stream().map(Po::getNumero).toList(),
+                    c.getEtapas().stream().map(EtapaDTO::from).toList());
         }
     }
 
@@ -112,10 +205,10 @@ public class RestAppController {
         return cargas.stream().map(CargaDTO::from).toList();
     }
 
-    @GetMapping("/{id}")
-    public CargaDTO detalhe(@PathVariable Long id, HttpServletRequest request) {
+    @GetMapping("/cargas/{id}")
+    public CargaDetalheDTO detalhe(@PathVariable Long id, HttpServletRequest request) {
         return cargaRepository.findByIdAndClienteId(id, idClienteLogado(request))
-                .map(CargaDTO::from)
+                .map(CargaDetalheDTO::from)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
