@@ -1,5 +1,7 @@
 package rastreia.lti.web.controllers;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -7,6 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,12 +18,16 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import jakarta.persistence.EntityNotFoundException;
+import rastreia.lti.web.models.Caminhao;
 import rastreia.lti.web.models.Carga;
+import rastreia.lti.web.models.Carreta;
 import rastreia.lti.web.models.EtapaTransporte;
+import rastreia.lti.web.models.Motorista;
 import rastreia.lti.web.models.enums.Status_motorista;
 import rastreia.lti.web.models.enums.Status_transporte;
 import rastreia.lti.web.models.enums.Status_veiculo;
 import rastreia.lti.web.models.records.CargaRequest;
+import rastreia.lti.web.models.records.NovaEtapaRequest;
 import rastreia.lti.web.repository.CaminhaoRepository;
 import rastreia.lti.web.repository.CargaRepository;
 import rastreia.lti.web.repository.CarretasRepository;
@@ -64,6 +71,8 @@ public class CargaController {
         }
         ModelAndView mv = new ModelAndView("cargas/index");
         mv.addObject("paginaAtiva", "cargas");
+        mv.addObject("totalEmTransito", cargaRepository.countByStatus(Status_transporte.EM_ANDAMENTO));
+        mv.addObject("totalConcluidas", cargaRepository.countByStatus(Status_transporte.ENTREGUE));
         mv.addObject("cargas", cargas.getContent());
         mv.addObject("totalCargas", cargas.getTotalElements());
         mv.addObject("paginaCargas", cargas);
@@ -91,6 +100,47 @@ public class CargaController {
         cargaService.cadastrar(request);
         redirect.addFlashAttribute("sucesso", "Carga cadastrada com sucesso");
         return "redirect:/cargas";
+    }
+
+    @GetMapping("/cargas/{id}/nova-etapa")
+    public String novaEtapa(@PathVariable Long id, Model model, RedirectAttributes redirect) {
+        Carga carga = cargaService.buscarPorId(id);
+
+        if (carga.getStatus() != Status_transporte.EM_ANDAMENTO) {
+            redirect.addFlashAttribute("erro", "A carga não está em andamento");
+            return "redirect:/cargas";
+        }
+
+        EtapaTransporte atual = etapaTransporteRepository.findFirstByCargaIdOrderByIdDesc(id).orElse(null);
+        Caminhao caminhaoAtual = atual != null ? atual.getCaminhao() : null;
+        Carreta carretaAtual = atual != null ? atual.getCarreta() : null;
+        Motorista motoristaAtual = atual != null ? atual.getMotorista() : null;
+
+        model.addAttribute("paginaAtiva", "cargas");
+        model.addAttribute("carga", carga);
+        model.addAttribute("caminhoes",
+                disponiveis(caminhaoRepository.findAllAtivoByStatus(Status_veiculo.OCIOSO), caminhaoAtual));
+        model.addAttribute("carretas",
+                disponiveis(carretasRepository.findAllAtivoByStatus(Status_veiculo.OCIOSO), carretaAtual));
+        model.addAttribute("motoristas",
+                disponiveis(motoristaRepository.findAllAtivoByStatus(Status_motorista.OCIOSO), motoristaAtual));
+        model.addAttribute("caminhaoAtualId", caminhaoAtual != null ? caminhaoAtual.getId() : null);
+        model.addAttribute("carretaAtualId", carretaAtual != null ? carretaAtual.getId() : null);
+        model.addAttribute("motoristaAtualId", motoristaAtual != null ? motoristaAtual.getId() : null);
+
+        return "etapas/formNewEtapa";
+    }
+
+    @PostMapping("/cargas/{id}/etapas")
+    public String salvarEtapa(@PathVariable Long id, NovaEtapaRequest request, RedirectAttributes redirect) {
+        try {
+            cargaService.adicionarEtapa(id, request);
+            redirect.addFlashAttribute("sucesso", "Etapa registrada com sucesso");
+            return "redirect:/cargas";
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("erro", e.getMessage());
+            return "redirect:/cargas/" + id + "/nova-etapa";
+        }
     }
 
     @PostMapping("/concluir-carga/:id")
@@ -131,6 +181,14 @@ public class CargaController {
             return "redirect:/cargas";
         }
 
+    }
+
+    private <T> List<T> disponiveis(Iterable<T> ociosos, T atual) {
+        List<T> lista = new ArrayList<>();
+        if (atual != null)
+            lista.add(atual);
+        ociosos.forEach(lista::add);
+        return lista;
     }
 
 }

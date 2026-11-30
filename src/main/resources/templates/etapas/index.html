@@ -1,10 +1,8 @@
-<!-- templates/cargas.html -->
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout(~{::content})}">
 
 <body>
     <th:block th:fragment="content">
-
 
         <header class="topbar">
             <div class="topbar-left">
@@ -15,42 +13,42 @@
             <div class="topbar-right">
                 <div class="search-wrap"><i class="ti ti-search"></i><input class="search-input"
                         placeholder="Buscar por carga, motorista..."></div>
-                <button class="btn btn-primary" onclick="openModal('modal-etapa-new')"><i class="ti ti-plus"></i> Nova
-                    etapa</button>
             </div>
         </header>
         <main class="content">
+            <div class="alert alert-success show" role="status" th:if="${sucesso}" th:text="${sucesso}"></div>
+            <div class="alert alert-error show" role="alert" th:if="${erro}" th:text="${erro}"></div>
+
             <div class="stats-row cols-3">
                 <div class="stat-card">
                     <div class="stat-icon si-purple"><i class="ti ti-map-pin"></i></div>
                     <div class="stat-body">
-                        <div class="stat-value" style="color:var(--purple-500)">18</div>
+                        <div class="stat-value" style="color:var(--purple-500)" th:text="${totalEtapas}">18</div>
                         <div class="stat-label">Total de etapas</div>
                     </div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-icon si-amber"><i class="ti ti-route"></i></div>
                     <div class="stat-body">
-                        <div class="stat-value" style="color:var(--amber-600)">9</div>
+                        <div class="stat-value" style="color:var(--amber-600)" th:text="${emTransito}">9</div>
                         <div class="stat-label">Em trânsito</div>
                     </div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-icon si-green"><i class="ti ti-circle-check"></i></div>
                     <div class="stat-body">
-                        <div class="stat-value" style="color:var(--green-600)">9</div>
+                        <div class="stat-value" style="color:var(--green-600)" th:text="${concluidas}">9</div>
                         <div class="stat-label">Concluídas</div>
                     </div>
                 </div>
             </div>
+
             <div class="card">
                 <div class="card-header">
                     <div class="card-title"><i class="ti ti-list"></i> Lista de etapas de transporte</div>
                     <div class="card-actions">
                         <select class="filter-select">
                             <option>Todas as cargas</option>
-                            <option>Carga #001</option>
-                            <option>Carga #003</option>
                         </select>
                         <select class="filter-select">
                             <option>Todos os status</option>
@@ -70,114 +68,95 @@
                                 <th>Rota</th>
                                 <th>Próx. parada</th>
                                 <th>Caminhão</th>
-                                <th>Carreta(s)</th>
+                                <th>Carreta</th>
                                 <th>Motorista</th>
                                 <th>Status</th>
                                 <th></th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
-                                <td class="td-mono">#E01</td>
-                                <td><span >#001</span></td>
-                                <td class="td-mono">100123</td>
-                                <td>
-                                    <div class="td-mono">PO-2025-001</div>
-                                    <div class="td-muted">NF-4521</div>
-                                </td>
-                                <td>
-                                    <div class="rota">SP <span class="arrow"><i class="ti ti-arrow-right"></i></span>
-                                        Curitiba <span class="arrow"><i class="ti ti-arrow-right"></i></span>
-                                        Florianópolis</div>
-                                </td>
-                                <td>Florianópolis, SC</td>
-                                <td class="td-mono">ABC-1234</td>
-                                <td>
-                                    <div class="td-mono">XYZ-001</div>
-                                    <div class="td-muted">XYZ-002</div>
-                                </td>
-                                <td><span class="mini-avatar">CS</span>Carlos Silva</td>
-                                <td><span class="badge badge-amber">Em viagem</span></td>
-                                <td>
-                                    <div class="row-actions">
-                                        <button class="row-btn edit" title="Editar etapa"
-                                            onclick="openModal('modal-etapa-edit')"><i class="ti ti-edit"></i></button>
-                                        <button class="row-btn del" title="Excluir"
-                                            onclick="openModal('modal-delete-generic','etapa #E01')"><i
-                                                class="ti ti-trash"></i></button>
-                                    </div>
-                                </td>
+                            <tr th:if="${linhas.isEmpty()}">
+                                <td colspan="11" class="td-muted">Nenhuma etapa registrada.</td>
                             </tr>
-                            <tr>
-                                <td class="td-mono">#E02</td>
-                                <td><span >#002</span></td>
-                                <td class="td-mono">100456</td>
-                                <td>
-                                    <div class="td-mono">PO-2025-002</div>
-                                    <div class="td-muted">NF-4522</div>
+                            <tr th:each="linha : ${linhas}">
+                                <td class="td-mono"
+                                    th:text="${linha.atual() != null} ? |#E${#numbers.formatInteger(linha.atual().id, 2)}| : '—'">
+                                    #E01</td>
+                                <td><span th:text="${linha.carga().id_lti}">#001</span></td>
+                                <td class="td-mono">
+                                    <div th:each="n, it : ${linha.invoices()}" th:if="${it.index < 2}" th:text="${n}">
+                                        100123</div>
+                                    <div class="td-muted" th:if="${linha.invoices().size() > 2}"
+                                        th:text="|+${linha.invoices().size() - 2}|">+1</div>
+                                    <span th:if="${linha.invoices().isEmpty()}">—</span>
                                 </td>
                                 <td>
-                                    <div class="rota">Campinas <span class="arrow"><i
-                                                class="ti ti-arrow-right"></i></span>
-                                        Florianópolis <span class="arrow"><i class="ti ti-arrow-right"></i></span> Porto
-                                        Alegre</div>
+                                    <div class="td-mono" th:each="n, it : ${linha.pos()}" th:if="${it.index < 2}"
+                                        th:text="${n}">PO-2025-001</div>
+                                    <div class="td-muted" th:if="${linha.pos().size() > 2}"
+                                        th:text="|+${linha.pos().size() - 2} PO|">+1 PO</div>
+                                    <div class="td-muted" th:each="n, it : ${linha.notas()}" th:if="${it.index < 2}"
+                                        th:text="${n}">NF-4521</div>
+                                    <div class="td-muted" th:if="${linha.notas().size() > 2}"
+                                        th:text="|+${linha.notas().size() - 2} NF|">+1 NF</div>
+                                    <span th:if="${linha.pos().isEmpty() and linha.notas().isEmpty()}">—</span>
                                 </td>
-                                <td>Porto Alegre, RS</td>
-                                <td class="td-mono">GHI-9012</td>
-                                <td class="td-mono">XYZ-004</td>
-                                <td><span class="mini-avatar">MS</span>Maria Santos</td>
-                                <td><span class="badge badge-green">Concluído</span></td>
                                 <td>
-                                    <div class="row-actions">
-                                        <button class="row-btn edit" title="Editar etapa"
-                                            onclick="openModal('modal-etapa-edit')"><i class="ti ti-edit"></i></button>
-                                        <button class="row-btn del" title="Excluir"
-                                            onclick="openModal('modal-delete-generic','etapa #E02')"><i
-                                                class="ti ti-trash"></i></button>
+                                    <div class="rota" th:if="${!linha.rota().isEmpty()}">
+                                        <th:block th:each="local, it : ${linha.rota()}">
+                                            <span th:text="${local}">SP</span>
+                                            <span class="arrow" th:unless="${it.last}"><i
+                                                    class="ti ti-arrow-right"></i></span>
+                                        </th:block>
                                     </div>
+                                    <span th:if="${linha.rota().isEmpty()}">—</span>
                                 </td>
-                            </tr>
-                            <tr>
-                                <td class="td-mono">#E03</td>
-                                <td><span >#003</span></td>
-                                <td class="td-mono">100789</td>
+                                <td th:text="${linha.atual()?.prox_parada} ?: '—'">Florianópolis, SC</td>
+                                <td class="td-mono" th:text="${linha.atual()?.caminhao?.placa} ?: '—'">ABC-1234</td>
+                                <td class="td-mono" th:text="${linha.atual()?.carreta?.placa} ?: '—'">XYZ-001</td>
                                 <td>
-                                    <div class="td-mono">PO-2025-003</div>
-                                    <div class="td-muted">NF-4523</div>
+                                    <th:block th:if="${linha.nomeMotorista() != null}">
+                                        <span class="mini-avatar" th:text="${linha.iniciais()}">CS</span>
+                                        <th:block th:text="${linha.nomeMotorista()}">Carlos Silva</th:block>
+                                    </th:block>
+                                    <span th:if="${linha.nomeMotorista() == null}">—</span>
                                 </td>
                                 <td>
-                                    <div class="rota">RJ <span class="arrow"><i class="ti ti-arrow-right"></i></span>
-                                        São Paulo <span class="arrow"><i class="ti ti-arrow-right"></i></span> BH</div>
+                                    <span class="badge badge-amber"
+                                        th:if="${linha.carga().status?.name() == 'EM_ANDAMENTO'}">Em viagem</span>
+                                    <span class="badge badge-green"
+                                        th:if="${linha.carga().status?.name() == 'ENTREGUE'}">Concluído</span>
+                                    <span class="badge badge-red"
+                                        th:if="${linha.carga().status?.name() == 'CANCELADO'}">Cancelado</span>
+                                    <span class="badge badge-gray"
+                                        th:if="${linha.carga().status?.name() == 'ABERTO'}">Aberto</span>
                                 </td>
-                                <td>Belo Horizonte, MG</td>
-                                <td class="td-mono">DEF-5678</td>
-                                <td>
-                                    <div class="td-mono">XYZ-002</div>
-                                    <div class="td-muted">XYZ-003</div>
-                                </td>
-                                <td><span class="mini-avatar">JP</span>João Pereira</td>
-                                <td><span class="badge badge-amber">Em viagem</span></td>
                                 <td>
                                     <div class="row-actions">
-                                        <button class="row-btn edit" title="Editar etapa"
-                                            onclick="openModal('modal-etapa-edit')"><i class="ti ti-edit"></i></button>
-                                        <button class="row-btn del" title="Excluir"
-                                            onclick="openModal('modal-delete-generic','etapa #E03')"><i
-                                                class="ti ti-trash"></i></button>
+                                        <button class="row-btn edit" title="Nova etapa"
+                                            th:if="${linha.carga().status?.name() == 'EM_ANDAMENTO'}"
+                                            th:onclick="|location.href='@{/cargas/{id}/nova-etapa(id=${linha.carga().id})}'|"><i
+                                                class="ti ti-map-pin"></i></button>
                                     </div>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-                <div class="pagination">
-                    <span class="pagination-info">Mostrando 1–3 de 18 registros</span>
+                <div class="pagination" th:if="${totalCargas > 0}">
+                    <span class="pagination-info"
+                        th:text="|Mostrando ${primeiroRegistro}–${ultimoRegistro} de ${totalCargas} registros|">Mostrando
+                        1–3 de 18 registros</span>
                     <div class="pagination-btns">
-                        <button class="page-btn" disabled><i class="ti ti-chevron-left"></i></button>
-                        <button class="page-btn active">1</button>
-                        <button class="page-btn">2</button>
-                        <button class="page-btn">3</button>
-                        <button class="page-btn"><i class="ti ti-chevron-right"></i></button>
+                        <button class="page-btn" th:disabled="${!paginaCargas.hasPrevious()}"
+                            th:onclick="|location.href='@{/etapas(pagina=${numeroPagina - 1})}'|"><i
+                                class="ti ti-chevron-left"></i></button>
+                        <button class="page-btn" th:each="p : ${#numbers.sequence(1, paginaCargas.totalPages)}"
+                            th:classappend="${p == numeroPagina} ? 'active'" th:text="${p}"
+                            th:onclick="|location.href='@{/etapas(pagina=${p})}'|">1</button>
+                        <button class="page-btn" th:disabled="${!paginaCargas.hasNext()}"
+                            th:onclick="|location.href='@{/etapas(pagina=${numeroPagina + 1})}'|"><i
+                                class="ti ti-chevron-right"></i></button>
                     </div>
                 </div>
             </div>
