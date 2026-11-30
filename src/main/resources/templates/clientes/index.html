@@ -82,7 +82,8 @@
 
                             <tr th:each="cliente : ${clientes}">
                                 <td th:text="${cliente.getRazao_social()}" class="td-mono"></td>
-                                <td><span class="mini-avatar">CS</span><span
+                                <td><span class="mini-avatar"
+                                        th:text="${#strings.toUpperCase(#strings.substring(cliente.getNome_fantasia(), 0, 1))}">CS</span><span
                                         th:text="${cliente.getNome_fantasia()}"></span>
                                 </td>
                                 <td th:text="${cliente.getCpf()}" class="td-mono"></td>
