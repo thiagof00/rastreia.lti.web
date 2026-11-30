@@ -33,11 +33,12 @@
                 <div class="sb-sub">Sistema de rastreamento</div>
             </div>
 
-            <div class="sb-user">
-                <div class="avatar">AD</div>
+            <div class="sb-user" th:if="${usuarioLogado != null}">
+                <div class="avatar"
+                    th:text="${#strings.toUpperCase(#strings.substring(usuarioLogado.getNome(), 0, 1))}">A</div>
                 <div>
-                    <div class="user-name">admin</div>
-                    <div class="user-role">Administrador</div>
+                    <div class="user-name" th:text="${usuarioLogado.getNome()}">admin</div>
+                    <div class="user-role" th:text="${usuarioLogado.getTipo_usuario()}">Administrador</div>
                 </div>
             </div>
 

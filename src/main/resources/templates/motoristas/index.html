@@ -81,7 +81,9 @@
 
                             <tr th:each="motorista : ${motoristas}">
                                 <td th:text="${motorista.id}" class="td-mono">#M01</td>
-                                <td><span class="mini-avatar">CS</span><span th:text="${motorista.nome}"></span> <span
+                                <td><span class="mini-avatar"
+                                        th:text="${#strings.toUpperCase(#strings.substring(motorista.getNome(), 0, 1))}">CS</span><span
+                                        th:text="${motorista.nome}"></span> <span
                                         th:text="${motorista.sobrenome}"></span></td>
                                 <td th:text="${motorista.cpf}" class="td-mono">123.456.789-00</td>
                                 <td th:text="${motorista.cnh}" class="td-mono"></td>

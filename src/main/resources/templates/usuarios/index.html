@@ -83,7 +83,9 @@
 
                             <tr th:each="usuario : ${usuarios}">
                                 <td th:text="${usuario.getId()}" class="td-mono">#M01</td>
-                                <td><span class="mini-avatar">CS</span><span th:text="${usuario.getNome()}"></span>
+                                <td><span class="mini-avatar"
+                                        th:text="${#strings.toUpperCase(#strings.substring(usuario.getNome(), 0, 1))}"></span><span
+                                        th:text="${usuario.getNome()}"></span>
                                     <span th:text="${usuario.getSobrenome()}"></span>
                                 </td>
                                 <td th:text="${usuario.getCpf()}" class="td-mono">123.456.789-00</td>
@@ -109,19 +111,24 @@
                 <div class="pagination">
                     <span class="pagination-info"
                         th:text="${paginaUsuarios.totalElements == 0} ? 'Nenhum usuário encontrado' : |Mostrando ${primeiroRegistro}–${ultimoRegistro} de ${paginaUsuarios.totalElements} registros|"></span>
-                    <nav class="pagination-btns" aria-label="Páginas de usuários" th:if="${paginaUsuarios.totalPages > 1}">
+                    <nav class="pagination-btns" aria-label="Páginas de usuários"
+                        th:if="${paginaUsuarios.totalPages > 1}">
                         <a class="page-btn" aria-label="Página anterior" th:if="${paginaUsuarios.hasPrevious()}"
-                            th:href="@{/usuarios(pagina=${numeroPagina - 1},busca=${busca})}"><i class="ti ti-chevron-left"></i></a>
+                            th:href="@{/usuarios(pagina=${numeroPagina - 1},busca=${busca})}"><i
+                                class="ti ti-chevron-left"></i></a>
                         <button class="page-btn" type="button" aria-label="Página anterior"
-                            th:unless="${paginaUsuarios.hasPrevious()}" disabled><i class="ti ti-chevron-left"></i></button>
+                            th:unless="${paginaUsuarios.hasPrevious()}" disabled><i
+                                class="ti ti-chevron-left"></i></button>
                         <a class="page-btn" th:each="pagina : ${#numbers.sequence(1, paginaUsuarios.totalPages)}"
                             th:href="@{/usuarios(pagina=${pagina},busca=${busca})}" th:text="${pagina}"
                             th:classappend="${pagina == numeroPagina} ? 'active'"
                             th:attr="aria-current=${pagina == numeroPagina} ? 'page' : null"></a>
                         <a class="page-btn" aria-label="Próxima página" th:if="${paginaUsuarios.hasNext()}"
-                            th:href="@{/usuarios(pagina=${numeroPagina + 1},busca=${busca})}"><i class="ti ti-chevron-right"></i></a>
+                            th:href="@{/usuarios(pagina=${numeroPagina + 1},busca=${busca})}"><i
+                                class="ti ti-chevron-right"></i></a>
                         <button class="page-btn" type="button" aria-label="Próxima página"
-                            th:unless="${paginaUsuarios.hasNext()}" disabled><i class="ti ti-chevron-right"></i></button>
+                            th:unless="${paginaUsuarios.hasNext()}" disabled><i
+                                class="ti ti-chevron-right"></i></button>
                     </nav>
                 </div>
             </div>
