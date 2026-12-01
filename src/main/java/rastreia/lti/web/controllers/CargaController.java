@@ -2,7 +2,7 @@ package rastreia.lti.web.controllers;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +29,9 @@ import rastreia.lti.web.models.Caminhao;
 import rastreia.lti.web.models.Carga;
 import rastreia.lti.web.models.Carreta;
 import rastreia.lti.web.models.EtapaTransporte;
+import rastreia.lti.web.models.Invoice;
+import rastreia.lti.web.models.Nfe;
+import rastreia.lti.web.models.Po;
 import rastreia.lti.web.models.Motorista;
 import rastreia.lti.web.models.TipoUsuario;
 import rastreia.lti.web.models.Usuario;
@@ -69,25 +72,36 @@ public class CargaController {
     CargaService cargaService;
 
     @GetMapping("/cargas")
-    public ModelAndView index(@RequestParam(defaultValue = "1") int pagina) {
+    public ModelAndView index(@RequestParam(defaultValue = "1") int pagina,
+            @RequestParam(defaultValue = "") String busca, @RequestParam(required = false) Status_transporte status, HttpSession sessao) {
 
         int numeroPagina = Math.max(1, pagina);
 
-        Page<Carga> cargas = cargaRepository.findAll(
-                PageRequest.of(numeroPagina - 1, 10, Sort.by("id")));
+        busca = busca.strip();
+        boolean filtrado = !busca.isEmpty() || status != null;
+        PageRequest paginacao = PageRequest.of(numeroPagina - 1, 10, Sort.by("id"));
+        Page<Carga> cargas = filtrado
+                ? cargaRepository.buscarNaListagem(busca, status, null, paginacao)
+                : cargaRepository.findAll(paginacao);
 
         int ultimaPagina = Math.max(1, cargas.getTotalPages());
 
         if (numeroPagina > ultimaPagina) {
-            return new ModelAndView("redirect:/cargas?pagina=" + ultimaPagina);
+            return new ModelAndView("redirect:/cargas?pagina=" + ultimaPagina)
+                    .addObject("busca", busca).addObject("status", status);
 
         }
         ModelAndView mv = new ModelAndView("cargas/index");
+        mv.addObject("busca", busca);
+        mv.addObject("statusSelecionado", status);
         mv.addObject("paginaAtiva", "cargas");
+        mv.addObject("token", tokenSolicitacao(sessao));
         mv.addObject("totalEmTransito", cargaRepository.countByStatus(Status_transporte.EM_ANDAMENTO));
         mv.addObject("totalConcluidas", cargaRepository.countByStatus(Status_transporte.ENTREGUE));
+        mv.addObject("totalAbertas", cargaRepository.countByStatus(Status_transporte.ABERTO));
+        mv.addObject("totalCanceladas", cargaRepository.countByStatus(Status_transporte.CANCELADO));
         mv.addObject("cargas", cargas.getContent());
-        mv.addObject("totalCargas", cargas.getTotalElements());
+        mv.addObject("totalCargas", filtrado ? cargaRepository.count() : cargas.getTotalElements());
         mv.addObject("paginaCargas", cargas);
         mv.addObject("numeroPagina", numeroPagina);
         mv.addObject("primeiroRegistro", cargas.getPageable().getOffset() + 1);
@@ -100,7 +114,8 @@ public class CargaController {
 
     @GetMapping("/nova-carga")
     public ModelAndView novaCarga() {
-        return formularioCarga().addObject("clientes", clienteRepository.findAll());
+        return formularioCarga().addObject("paginaAtiva", "cargas")
+                .addObject("clientes", clienteRepository.findAll());
     }
 
     private ModelAndView formularioCarga() {
@@ -113,7 +128,16 @@ public class CargaController {
 
     @PostMapping("/nova-carga")
     public String cadastrarCarga(CargaRequest request, RedirectAttributes redirect) {
-        cargaService.cadastrar(request);
+        try {
+            cargaService.cadastrar(request);
+        } catch (IllegalArgumentException | EntityNotFoundException e) {
+            redirect.addFlashAttribute("erro", e.getMessage());
+            redirect.addFlashAttribute("cadastro", request);
+            if (request.etapas() != null && !request.etapas().isEmpty()) {
+                redirect.addFlashAttribute("etapaInformada", request.etapas().getFirst());
+            }
+            return "redirect:/nova-carga";
+        }
         redirect.addFlashAttribute("sucesso", "Carga cadastrada com sucesso");
         return "redirect:/cargas";
     }
@@ -182,15 +206,17 @@ public class CargaController {
     public String finalizarSolicitacao(@RequestAttribute Usuario usuarioLogado, @PathVariable Long id,
             HttpSession sessao, @RequestParam(required = false) String token,
             @RequestParam(required = false) String idLti, @RequestParam(required = false) Double pesoTotal,
-            @RequestParam(required = false) List<String> numerosNfe, EtapaDTO etapa, RedirectAttributes redirect) {
+            @RequestParam(required = false) List<String> numerosNfe,
+            @RequestParam(required = false) String proximaParada, EtapaDTO etapa, RedirectAttributes redirect) {
         exigirPerfil(usuarioLogado, TipoUsuario.ADMIN);
         validarToken(sessao, token);
         try {
-            cargaService.finalizarSolicitacao(id, etapa, idLti, pesoTotal, numerosNfe);
+            cargaService.finalizarSolicitacao(id, etapa, idLti, pesoTotal, numerosNfe, proximaParada);
         } catch (IllegalArgumentException e) {
             redirect.addFlashAttribute("erro", e.getMessage());
             redirect.addFlashAttribute("idLtiInformado", idLti);
             redirect.addFlashAttribute("pesoInformado", pesoTotal);
+            redirect.addFlashAttribute("proximaParadaInformada", proximaParada);
             redirect.addFlashAttribute("etapaInformada", etapa);
             redirect.addFlashAttribute("notasInformadas", numerosNfe);
             return "redirect:/notificacoes/cargas/" + id;
@@ -271,44 +297,77 @@ public class CargaController {
         }
     }
 
-    @PostMapping("/concluir-carga/:id")
-    public Object concluirCarga(@PathVariable Long id, RedirectAttributes redirect) {
-        Optional<Carga> cargaSelecionada = cargaRepository.findById(id);
-
-        cargaSelecionada.isPresent();
-        cargaSelecionada.orElseThrow(() -> new EntityNotFoundException("Carga nao encontrada"));
-
-        Carga carga = cargaSelecionada.get();
-
-        try {
-
-            carga.setStatus(Status_transporte.ENTREGUE);
-            carga.setLocalidade(carga.getDestino_final());
-            Optional<EtapaTransporte> ultimaEtapa = etapaTransporteRepository
-                    .findFirstByCargaIdOrderByIdDesc(carga.getId());
-            ultimaEtapa.isPresent();
-            ultimaEtapa.orElseThrow(() -> new EntityNotFoundException("Carga nao encontrada"));
-            EtapaTransporte etapa = ultimaEtapa.get();
-            EtapaTransporte etapaDeFinalização = etapa;
-            etapaDeFinalização.setUltima_localidade(carga.getDestino_final());
-            etapaDeFinalização.setProx_parada("-");
-
-            etapaTransporteRepository.save(etapaDeFinalização);
-
-            etapa.getCaminhao().setStatus(Status_veiculo.OCIOSO);
-            etapa.getCarreta().setStatus(Status_veiculo.OCIOSO);
-            etapa.getMotorista().setStatus(Status_motorista.OCIOSO);
-
-            redirect.addFlashAttribute("sucesso", "Sucesso ao finalizar a carga");
-
-            return "redirect:/cargas";
-        } catch (Exception e) {
-            System.out.println("Erro ao alterar carga id " + carga.getId() + e.getMessage());
-            redirect.addFlashAttribute("erro",
-                    "Erro ao efetuar alterações na carga. Por favor, analise os logs" + e.getMessage());
-            return "redirect:/cargas";
+    @GetMapping("/editar-carga/{id}")
+    public ModelAndView editarCarga(@PathVariable Long id, HttpSession sessao, Model model) {
+        Carga carga = cargaRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Carga não encontrada."));
+        var atual = etapaTransporteRepository.findFirstByCargaIdOrderByIdDesc(id);
+        var formulario = (CargaRequest) model.getAttribute("edicao");
+        if (formulario == null) {
+            formulario = new CargaRequest(carga.getCliente().getId(), carga.getId_lti(), carga.getOrigem(),
+                    carga.getDestino_final(), carga.getPeso_total(), carga.getLocalidade(),
+                    atual.map(EtapaTransporte::getProx_parada).orElse(null),
+                    carga.getInvoices().stream().map(Invoice::getNumero).filter(Objects::nonNull).sorted().toList(),
+                    carga.getNotas().stream().map(Nfe::getNumero).filter(Objects::nonNull).sorted().toList(),
+                    carga.getPos().stream().map(Po::getNumero).filter(Objects::nonNull).sorted().toList(), null);
         }
 
+        return new ModelAndView("cargas/formEditCarga")
+                .addObject("paginaAtiva", "cargas")
+                .addObject("carga", carga)
+                .addObject("edicao", formulario)
+                .addObject("clientes", clienteRepository.findAll())
+                .addObject("emAndamento", carga.getStatus() == Status_transporte.EM_ANDAMENTO)
+                .addObject("editarParada", carga.getStatus() == Status_transporte.EM_ANDAMENTO && atual.isPresent())
+                .addObject("etapaAtualId", atual.map(EtapaTransporte::getId).orElse(null))
+                .addObject("token", tokenSolicitacao(sessao));
+    }
+
+    @PostMapping("/editar-carga/{id}")
+    public String salvarEdicao(@PathVariable Long id, CargaRequest edicao, HttpSession sessao,
+            @RequestParam(required = false) Long etapaId, @RequestParam(required = false) String token,
+            RedirectAttributes redirect) {
+        validarToken(sessao, token);
+        try {
+            cargaService.editar(id, etapaId, edicao);
+            redirect.addFlashAttribute("sucesso", "Carga atualizada com sucesso.");
+        } catch (IllegalStateException e) {
+            redirect.addFlashAttribute("erro", e.getMessage());
+            return "redirect:/editar-carga/" + id;
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("erro", e.getMessage());
+            redirect.addFlashAttribute("edicao", edicao);
+            return "redirect:/editar-carga/" + id;
+        } catch (EntityNotFoundException e) {
+            redirect.addFlashAttribute("erro", e.getMessage());
+        }
+        return "redirect:/cargas";
+    }
+
+    @PostMapping("/concluir-carga/{id}")
+    public String concluirCarga(@PathVariable Long id, HttpSession sessao,
+            @RequestParam(required = false) String token, RedirectAttributes redirect) {
+        validarToken(sessao, token);
+        try {
+            cargaService.concluir(id);
+            redirect.addFlashAttribute("sucesso", "Carga concluída com sucesso.");
+        } catch (IllegalStateException | EntityNotFoundException e) {
+            redirect.addFlashAttribute("erro", e.getMessage());
+        }
+        return "redirect:/cargas";
+    }
+
+    @PostMapping("/excluir-carga/{id}")
+    public String excluirCarga(@PathVariable Long id, HttpSession sessao,
+            @RequestParam(required = false) String token, RedirectAttributes redirect) {
+        validarToken(sessao, token);
+        try {
+            cargaService.excluir(id);
+            redirect.addFlashAttribute("sucesso", "Carga excluída com sucesso.");
+        } catch (IllegalStateException | EntityNotFoundException e) {
+            redirect.addFlashAttribute("erro", e.getMessage());
+        }
+        return "redirect:/cargas";
     }
 
     private <T> List<T> disponiveis(Iterable<T> ociosos, T atual) {

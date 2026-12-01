@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-    <div class="stats-row cols-3" th:fragment="indicadores">
+    <div class="stats-row" th:classappend="${totalAbertas != null ? 'cols-auto' : 'cols-3'}" th:fragment="indicadores">
         <div class="stat-card">
             <div class="stat-icon si-purple"><i class="ti ti-package"></i></div>
             <div class="stat-body">
@@ -21,6 +21,20 @@
             <div class="stat-body">
                 <div class="stat-value" style="color:var(--green-600)" th:text="${totalConcluidas}"></div>
                 <div class="stat-label">Concluídas</div>
+            </div>
+        </div>
+        <div class="stat-card" th:if="${totalAbertas != null}">
+            <div class="stat-icon si-blue"><i class="ti ti-inbox"></i></div>
+            <div class="stat-body">
+                <div class="stat-value" style="color:var(--blue-600)" th:text="${totalAbertas}"></div>
+                <div class="stat-label">Abertas</div>
+            </div>
+        </div>
+        <div class="stat-card" th:if="${totalCanceladas != null}">
+            <div class="stat-icon si-red"><i class="ti ti-circle-x"></i></div>
+            <div class="stat-body">
+                <div class="stat-value" style="color:var(--red-600)" th:text="${totalCanceladas}"></div>
+                <div class="stat-label">Canceladas</div>
             </div>
         </div>
     </div>

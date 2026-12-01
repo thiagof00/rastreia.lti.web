@@ -12,8 +12,11 @@
                 </div>
             </div>
             <div class="topbar-right">
-                <div class="search-wrap"><i class="ti ti-search"></i><input class="search-input"
-                        placeholder="Buscar por invoice, PO..."></div>
+                <form class="search-wrap search-wrap-expanded" id="busca-lista" method="get" th:action="@{/cargas}">
+                    <i class="ti ti-search" aria-hidden="true"></i>
+                    <input class="search-input" type="search" name="busca" th:value="${busca}"
+                        aria-label="Buscar cargas" placeholder="Buscar por carga, rota ou documento…">
+                </form>
                 <button class="btn btn-primary" th:onclick="|window.location.href='@{/nova-carga}'|"><i
                         class="ti ti-plus"></i> Nova
                     carga</button>
@@ -21,6 +24,8 @@
         </header>
 
         <main class="content">
+            <div class="alert alert-error show" role="alert" th:if="${erro}" th:text="${erro}"></div>
+            <div class="alert alert-success show" role="status" th:if="${sucesso}" th:text="${sucesso}"></div>
             <!-- Stats -->
             <div th:replace="~{fragments/carga-detalhes :: indicadores}"></div>
 
@@ -29,13 +34,15 @@
                 <div class="card-header">
                     <div class="card-title"><i class="ti ti-list"></i> Lista de cargas</div>
                     <div class="card-actions">
-                        <div class="filter-bar" style="padding:0; border:none; background:none;">
-                            <select class="filter-select">
-                                <option>Todos os status</option>
-                                <option>Em viagem</option>
-                                <option>Concluído</option>
-                            </select>
-                        </div>
+                        <select class="filter-select" name="status" form="busca-lista" aria-label="Status">
+                            <option value="">Todos os status</option>
+                            <option value="ABERTO" th:selected="${statusSelecionado?.name() == 'ABERTO'}">Aberta</option>
+                            <option value="EM_ANDAMENTO" th:selected="${statusSelecionado?.name() == 'EM_ANDAMENTO'}">Em viagem</option>
+                            <option value="ENTREGUE" th:selected="${statusSelecionado?.name() == 'ENTREGUE'}">Concluída</option>
+                            <option value="CANCELADO" th:selected="${statusSelecionado?.name() == 'CANCELADO'}">Cancelada</option>
+                        </select>
+                        <button class="btn btn-outline" type="submit" form="busca-lista">Filtrar</button>
+                        <a class="btn btn-ghost" th:href="@{/cargas}" th:if="${!#strings.isEmpty(busca) || statusSelecionado != null}">Limpar</a>
                     </div>
                 </div>
                 <div class="table-wrap">
@@ -64,20 +71,29 @@
                                 <td th:text="${carga.getOrigem()}">São Paulo, SP</td>
                                 <td th:text="${carga.localidade} ?: '—'">Curitiba, PR</td>
                                 <td th:text="${carga.getDestino_final()}">Florianópolis, SC</td>
-                                <td><span class="badge badge-amber" th:text="${carga.getStatus()}">Em viagem</span></td>
+                                <td><span th:replace="~{fragments/carga-resumo :: status(${carga.status})}"></span></td>
                                 <td>
                                     <div class="row-actions">
                                         <button class="row-btn view" title="Ver detalhes"
                                             th:data-modal-id="'modal-carga-' + ${carga.id}"
                                             onclick="openModal(this.dataset.modalId)"><i class="ti ti-eye"></i></button>
-                                        <button class="row-btn edit" title="Nova etapa"
-                                            th:onclick="|location.href='@{/cargas/{id}/nova-etapa(id=${carga.id})}'|"><i
-                                                class="ti ti-map-pin"></i></button>
-                                        <button class="row-btn done" title="Marcar concluída">
+                                        <a class="row-btn edit" title="Editar carga" aria-label="Editar carga"
+                                            th:href="@{/editar-carga/{id}(id=${carga.id})}"><i class="ti ti-edit"></i></a>
+                                        <a class="row-btn edit" title="Nova etapa" aria-label="Nova etapa"
+                                            th:if="${carga.status?.name() == 'EM_ANDAMENTO'}"
+                                            th:href="@{/cargas/{id}/nova-etapa(id=${carga.id})}"><i class="ti ti-map-pin"></i></a>
+                                        <button type="button" class="row-btn done" title="Concluir carga" aria-label="Concluir carga"
+                                            th:if="${carga.status?.name() == 'EM_ANDAMENTO' and !carga.etapas.isEmpty()}"
+                                            th:data-nome="|carga #${carga.id}|"
+                                            th:data-action="@{/concluir-carga/{id}(id=${carga.id})}"
+                                            onclick="openModal('modal-concluir-carga', this)">
                                             <i class="ti ti-circle-check"></i></button>
-                                        <button class="row-btn del" title="Excluir"
-                                            onclick="openModal('modal-delete-generic','carga #001')"><i
-                                                class="ti ti-trash"></i></button>
+                                        <button type="button" class="row-btn del" title="Excluir carga" aria-label="Excluir carga"
+                                            th:if="${carga.etapas.size() == 1}"
+                                            th:data-nome="|carga #${carga.id}|"
+                                            th:data-action="@{/excluir-carga/{id}(id=${carga.id})}"
+                                            onclick="openModal('modal-excluir-carga', this)">
+                                            <i class="ti ti-trash"></i></button>
                                     </div>
                                 </td>
                             </tr>
@@ -86,25 +102,49 @@
                 </div>
                 <div class="pagination">
                     <span class="pagination-info"
-                        th:text="${totalCargas == 0} ? 'Nenhuma carga cadastrada' : |Mostrando ${primeiroRegistro}–${ultimoRegistro} de ${totalCargas} registros|"></span>
+                        th:text="${paginaCargas.isEmpty()} ? 'Nenhuma carga encontrada' : |Mostrando ${primeiroRegistro}–${ultimoRegistro} de ${paginaCargas.totalElements} registros|"></span>
                     <nav class="pagination-btns" aria-label="Páginas de cargas" th:if="${paginaCargas.totalPages > 1}">
                         <a class="page-btn" aria-label="Página anterior" th:if="${paginaCargas.hasPrevious()}"
-                            th:href="@{/cargas(pagina=${numeroPagina - 1})}"><i class="ti ti-chevron-left"></i></a>
+                            th:href="@{/cargas(pagina=${numeroPagina - 1}, busca=${busca}, status=${statusSelecionado})}"><i class="ti ti-chevron-left"></i></a>
                         <button class="page-btn" type="button" aria-label="Página anterior"
                             th:unless="${paginaCargas.hasPrevious()}" disabled><i
                                 class="ti ti-chevron-left"></i></button>
                         <a class="page-btn" th:each="pagina : ${#numbers.sequence(1, paginaCargas.totalPages)}"
-                            th:href="@{/cargas(pagina=${pagina})}" th:text="${pagina}"
+                            th:href="@{/cargas(pagina=${pagina}, busca=${busca}, status=${statusSelecionado})}" th:text="${pagina}"
                             th:classappend="${pagina == numeroPagina} ? 'active'"
                             th:attr="aria-current=${pagina == numeroPagina} ? 'page' : null"></a>
                         <a class="page-btn" aria-label="Próxima página" th:if="${paginaCargas.hasNext()}"
-                            th:href="@{/cargas(pagina=${numeroPagina + 1})}"><i class="ti ti-chevron-right"></i></a>
+                            th:href="@{/cargas(pagina=${numeroPagina + 1}, busca=${busca}, status=${statusSelecionado})}"><i class="ti ti-chevron-right"></i></a>
                         <button class="page-btn" type="button" aria-label="Próxima página"
                             th:unless="${paginaCargas.hasNext()}" disabled><i class="ti ti-chevron-right"></i></button>
                     </nav>
                 </div>
             </div>
         </main>
+
+        <div th:each="acao : ${ {'concluir', 'excluir'} }" th:with="excluir=${acao == 'excluir'}"
+            class="modal-overlay" th:id="|modal-${acao}-carga|"
+            onclick="if (event.target === this) closeModal(this.id)">
+            <div class="modal">
+                <div class="modal-header">
+                    <div class="modal-title" th:text="${excluir ? 'Confirmar exclusão' : 'Confirmar conclusão'}"></div>
+                    <button type="button" class="modal-close" aria-label="Fechar"
+                        onclick="closeModal(this.closest('.modal-overlay').id)"><i class="ti ti-x"></i></button>
+                </div>
+                <form method="post">
+                    <input type="hidden" name="token" th:value="${token}">
+                    <div class="modal-body">
+                        <p>Deseja <span th:text="${acao}"></span> a <strong data-modal-nome></strong>?</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-cancel"
+                            onclick="closeModal(this.closest('.modal-overlay').id)">Cancelar</button>
+                        <button type="submit" class="btn" th:classappend="${excluir ? 'btn-danger' : 'btn-submit'}"
+                            th:text="${excluir ? 'Excluir carga' : 'Concluir carga'}"></button>
+                    </div>
+                </form>
+            </div>
+        </div>
 
         <th:block th:each="carga : ${cargas}">
             <div th:replace="~{fragments/carga-detalhes :: modal(${carga}, ${carga.etapas})}"></div>

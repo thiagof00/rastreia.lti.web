@@ -58,11 +58,13 @@
                 <div class="card-header">
                     <div class="card-title"><i class="ti ti-list"></i> Lista de usuários</div>
                     <div class="card-actions">
-                        <select class="filter-select">
-                            <option>Todos os tipos</option>
+                        <select class="filter-select" name="tipo" form="busca-lista" aria-label="Tipo de usuário">
+                            <option value="">Todos os tipos</option>
                             <option th:each="tipoUsuario : ${tiposUsuario}" th:value="${tipoUsuario}"
-                                th:text="${tipoUsuario}"></option>
+                                th:text="${tipoUsuario}" th:selected="${tipoUsuario == tipoSelecionado}"></option>
                         </select>
+                        <button class="btn btn-outline" type="submit" form="busca-lista">Filtrar</button>
+                        <a class="btn btn-ghost" th:href="@{/usuarios}" th:if="${!#strings.isEmpty(busca) || tipoSelecionado != null}">Limpar</a>
                     </div>
                 </div>
                 <div class="table-wrap">
@@ -114,17 +116,17 @@
                     <nav class="pagination-btns" aria-label="Páginas de usuários"
                         th:if="${paginaUsuarios.totalPages > 1}">
                         <a class="page-btn" aria-label="Página anterior" th:if="${paginaUsuarios.hasPrevious()}"
-                            th:href="@{/usuarios(pagina=${numeroPagina - 1},busca=${busca})}"><i
+                            th:href="@{/usuarios(pagina=${numeroPagina - 1}, busca=${busca}, tipo=${tipoSelecionado})}"><i
                                 class="ti ti-chevron-left"></i></a>
                         <button class="page-btn" type="button" aria-label="Página anterior"
                             th:unless="${paginaUsuarios.hasPrevious()}" disabled><i
                                 class="ti ti-chevron-left"></i></button>
                         <a class="page-btn" th:each="pagina : ${#numbers.sequence(1, paginaUsuarios.totalPages)}"
-                            th:href="@{/usuarios(pagina=${pagina},busca=${busca})}" th:text="${pagina}"
+                            th:href="@{/usuarios(pagina=${pagina}, busca=${busca}, tipo=${tipoSelecionado})}" th:text="${pagina}"
                             th:classappend="${pagina == numeroPagina} ? 'active'"
                             th:attr="aria-current=${pagina == numeroPagina} ? 'page' : null"></a>
                         <a class="page-btn" aria-label="Próxima página" th:if="${paginaUsuarios.hasNext()}"
-                            th:href="@{/usuarios(pagina=${numeroPagina + 1},busca=${busca})}"><i
+                            th:href="@{/usuarios(pagina=${numeroPagina + 1}, busca=${busca}, tipo=${tipoSelecionado})}"><i
                                 class="ti ti-chevron-right"></i></a>
                         <button class="page-btn" type="button" aria-label="Próxima página"
                             th:unless="${paginaUsuarios.hasNext()}" disabled><i
