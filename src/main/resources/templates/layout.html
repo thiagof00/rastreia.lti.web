@@ -42,11 +42,26 @@
                 </div>
             </div>
 
-            <nav class="nav">
+            <nav class="nav" th:if="${paginaAtiva == 'minhas-cargas'}">
+                <div class="nav-item active" data-tooltip="Minhas cargas">
+                    <a th:href="@{/minhas-cargas}" aria-current="page"><i class="ti ti-package"></i> Minhas cargas</a>
+                </div>
+            </nav>
+
+            <nav class="nav" th:unless="${paginaAtiva == 'minhas-cargas'}">
                 <div class="nav-label">Principal</div>
                 <div class="nav-item" data-tooltip="Dashboard"
                     th:classappend="${paginaAtiva == 'dashboard'} ? 'active'">
                     <a th:href="@{/dashboard}"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
+                </div>
+                <div class="nav-item" data-tooltip="Notificações"
+                    th:if="${usuarioLogado?.tipo_usuario?.name() == 'ADMIN'}"
+                    th:classappend="${paginaAtiva == 'notificacoes'} ? 'active'">
+                    <a th:href="@{/notificacoes}" aria-label="Notificações">
+                        <i class="ti ti-bell" aria-hidden="true"></i><span>Notificações</span>
+                        <small class="badge badge-green notificacoes-contagem" id="notificacoes-contagem"
+                            th:data-url="@{/notificacoes/contagem}" aria-live="polite" hidden></small>
+                    </a>
                 </div>
 
                 <div class="nav-label">Gerenciar</div>
@@ -125,6 +140,9 @@
 
 
 
+
+    <script th:if="${usuarioLogado?.tipo_usuario?.name() == 'ADMIN'}"
+        th:src="@{/notificacoes.js}" defer></script>
 
     <script>
         function openModal(id, origem) {

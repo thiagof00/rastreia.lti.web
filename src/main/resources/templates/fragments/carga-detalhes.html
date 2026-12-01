@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+    <div class="stats-row cols-3" th:fragment="indicadores">
+        <div class="stat-card">
+            <div class="stat-icon si-purple"><i class="ti ti-package"></i></div>
+            <div class="stat-body">
+                <div class="stat-value" style="color:var(--purple-500)" th:text="${totalCargas}"></div>
+                <div class="stat-label">Total de cargas</div>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon si-amber"><i class="ti ti-route"></i></div>
+            <div class="stat-body">
+                <div class="stat-value" style="color:var(--amber-600)" th:text="${totalEmTransito}"></div>
+                <div class="stat-label">Em viagem</div>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon si-green"><i class="ti ti-circle-check"></i></div>
+            <div class="stat-body">
+                <div class="stat-value" style="color:var(--green-600)" th:text="${totalConcluidas}"></div>
+                <div class="stat-label">Concluídas</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" th:fragment="modal(carga, etapas)" th:id="'modal-carga-' + ${carga.id}"
+        onclick="if (event.target === this) closeModal(this.id)">
+        <div class="modal" style="max-width: 860px; width: 100%;">
+            <div class="modal-header">
+                <div class="modal-title"><i class="ti ti-package"></i> Detalhes da carga</div>
+                <button type="button" class="modal-close"
+                    onclick="closeModal(this.closest('.modal-overlay').id)">
+                    <i class="ti ti-x"></i>
+                </button>
+            </div>
+
+            <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+                <div class="detalhe-grid">
+                    <div>
+                        <div class="detalhe-label">ID LTI</div>
+                        <div class="detalhe-valor td-mono" th:text="${carga.id_lti} ?: '—'"></div>
+                    </div>
+                    <div>
+                        <div class="detalhe-label">Status</div>
+                        <div class="detalhe-valor">
+                            <span th:replace="~{fragments/carga-resumo :: status(${carga.status})}"></span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="detalhe-label">Cliente</div>
+                        <div class="detalhe-valor"
+                            th:text="${carga.cliente != null} ? ${carga.cliente.razao_social} : '—'"></div>
+                    </div>
+                    <div>
+                        <div class="detalhe-label">CNPJ do cliente</div>
+                        <div class="detalhe-valor td-mono"
+                            th:text="${carga.cliente != null} ? ${carga.cliente.cnpj} : '—'"></div>
+                    </div>
+                    <div>
+                        <div class="detalhe-label">Peso total</div>
+                        <div class="detalhe-valor"
+                            th:text="${carga.peso_total != null} ? ${#numbers.formatDecimal(carga.peso_total, 1, 'POINT', 2, 'COMMA')} : '—'">
+                        </div>
+                    </div>
+                    <div>
+                        <div class="detalhe-label">Origem</div>
+                        <div class="detalhe-valor" th:text="${carga.origem} ?: '—'"></div>
+                    </div>
+                    <div>
+                        <div class="detalhe-label">Localidade atual</div>
+                        <div class="detalhe-valor" th:text="${carga.localidade} ?: '—'"></div>
+                    </div>
+                    <div>
+                        <div class="detalhe-label">Destino final</div>
+                        <div class="detalhe-valor" th:text="${carga.destino_final} ?: '—'"></div>
+                    </div>
+                </div>
+
+                <div class="detalhe-secao">
+                    <div class="detalhe-titulo"><i class="ti ti-file-dots"></i> Invoices</div>
+                    <span class="detalhe-tag td-mono" th:each="invoice : ${carga.invoices}"
+                        th:text="${invoice.getNumero()}"></span>
+                    <span class="detalhe-vazio" th:if="${carga.invoices.isEmpty()}">Nenhuma invoice
+                        vinculada</span>
+                </div>
+
+                <div class="detalhe-secao">
+                    <div class="detalhe-titulo"><i class="ti ti-file-dots"></i> Notas fiscais</div>
+                    <span class="detalhe-tag td-mono" th:each="nota : ${carga.notas}"
+                        th:text="${#strings.isEmpty(nota.serie)} ? ${nota.numero} : |${nota.numero} (série ${nota.serie})|"></span>
+                    <span class="detalhe-vazio" th:if="${carga.notas.isEmpty()}">Nenhuma nota vinculada</span>
+                </div>
+
+                <div class="detalhe-secao">
+                    <div class="detalhe-titulo"><i class="ti ti-file-dots"></i> Pedidos (PO)</div>
+                    <span class="detalhe-tag td-mono" th:each="po : ${carga.pos}"
+                        th:text="${po.getNumero()}"></span>
+                    <span class="detalhe-vazio" th:if="${carga.pos.isEmpty()}">Nenhum pedido vinculado</span>
+                </div>
+
+                <div class="detalhe-secao">
+                    <div class="detalhe-titulo"><i class="ti ti-route"></i> Etapas</div>
+                    <div class="detalhe-vazio" th:if="${etapas.isEmpty()}">Nenhuma etapa cadastrada</div>
+                    <div class="table-wrap" th:unless="${etapas.isEmpty()}">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Caminhão</th>
+                                    <th>Carreta</th>
+                                    <th>Motorista</th>
+                                    <th>Localidade</th>
+                                    <th>Próxima parada</th>
+                                    <th>Observações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="etapa, it : ${etapas}">
+                                    <td th:text="${it.count}"></td>
+                                    <td class="td-mono"
+                                        th:text="${etapa.caminhao != null} ? |${etapa.caminhao.placa} - ${etapa.caminhao.marca}| : '—'">
+                                    </td>
+                                    <td class="td-mono"
+                                        th:text="${etapa.carreta != null} ? |${etapa.carreta.placa} - ${etapa.carreta.tipo}| : 'Sem carreta'">
+                                    </td>
+                                    <td
+                                        th:text="${etapa.motorista != null} ? |${etapa.motorista.nome} ${etapa.motorista.sobrenome}| : '—'">
+                                    </td>
+                                    <td th:text="${etapa.ultima_localidade} ?: '—'"></td>
+                                    <td th:text="${etapa.prox_parada} ?: '—'"></td>
+                                    <td th:text="${etapa.observacoes} ?: '—'"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-cancel"
+                    onclick="closeModal(this.closest('.modal-overlay').id)">Fechar</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

@@ -55,9 +55,13 @@ public class RestAppController {
             String origem,
             String destinoFinal,
             Double pesoTotal,
+            String localidade,
             Status_transporte status,
             LocalDateTime criadoEm,
-            LocalDateTime atualizadoEm) {
+            LocalDateTime atualizadoEm,
+            List<String> invoices,
+            List<NotaDTO> notas,
+            List<String> pedidos) {
 
         public static CargaDTO from(Carga c) {
             return new CargaDTO(
@@ -66,9 +70,13 @@ public class RestAppController {
                     c.getOrigem(),
                     c.getDestino_final(),
                     c.getPeso_total(),
+                    c.getLocalidade(),
                     c.getStatus(),
                     c.getCriadoEm(),
-                    c.getAtualizadoEm());
+                    c.getAtualizadoEm(),
+                    c.getInvoices().stream().map(Invoice::getNumero).toList(),
+                    c.getNotas().stream().map(NotaDTO::from).toList(),
+                    c.getPos().stream().map(Po::getNumero).toList());
         }
     }
 
