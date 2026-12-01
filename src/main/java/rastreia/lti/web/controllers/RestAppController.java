@@ -28,6 +28,7 @@ import rastreia.lti.web.models.Po;
 import rastreia.lti.web.models.Usuario;
 import rastreia.lti.web.models.enums.Status_transporte;
 import rastreia.lti.web.repository.CargaRepository;
+import rastreia.lti.web.repository.EtapaTransporteRepository;
 import rastreia.lti.web.service.AutenticacaoService;
 import rastreia.lti.web.service.LimitadorDeRequisicoes;
 
@@ -40,6 +41,9 @@ public class RestAppController {
 
     @Autowired
     CargaRepository cargaRepository;
+
+    @Autowired
+    EtapaTransporteRepository etapaTransporteRepository;
 
     public record LoginRequest(String usuario, String senha) {
 
@@ -148,7 +152,7 @@ public class RestAppController {
             List<String> pedidos,
             List<EtapaDTO> etapas) {
 
-        public static CargaDetalheDTO from(Carga c) {
+        public static CargaDetalheDTO from(Carga c, List<EtapaTransporte> etapas) {
             return new CargaDetalheDTO(
                     c.getId(),
                     c.getId_lti(),
@@ -162,7 +166,7 @@ public class RestAppController {
                     c.getInvoices().stream().map(Invoice::getNumero).toList(),
                     c.getNotas().stream().map(NotaDTO::from).toList(),
                     c.getPos().stream().map(Po::getNumero).toList(),
-                    c.getEtapas().stream().map(EtapaDTO::from).toList());
+                    etapas.stream().map(EtapaDTO::from).toList());
         }
     }
 
@@ -215,9 +219,10 @@ public class RestAppController {
 
     @GetMapping("/cargas/{id}")
     public CargaDetalheDTO detalhe(@PathVariable Long id, HttpServletRequest request) {
-        return cargaRepository.findByIdAndClienteId(id, idClienteLogado(request))
-                .map(CargaDetalheDTO::from)
+        Carga carga = cargaRepository.findByIdAndClienteId(id, idClienteLogado(request))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        List<EtapaTransporte> etapas = etapaTransporteRepository.findByCargaIdInOrderByIdAsc(List.of(carga.getId()));
+        return CargaDetalheDTO.from(carga, etapas);
     }
 
     private Long idClienteLogado(HttpServletRequest request) {
