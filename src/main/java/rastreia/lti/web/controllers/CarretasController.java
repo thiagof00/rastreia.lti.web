@@ -17,6 +17,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import rastreia.lti.web.models.Carreta;
+import rastreia.lti.web.models.enums.Status_veiculo;
 import rastreia.lti.web.repository.CarretasRepository;
 
 @Controller
@@ -26,28 +27,43 @@ public class CarretasController {
     CarretasRepository carretasRepository;
 
     @GetMapping("/carretas")
-    public ModelAndView index(@RequestParam(defaultValue = "1") int pagina) {
+    public ModelAndView index(@RequestParam(defaultValue = "1") int pagina,
+            @RequestParam(defaultValue = "") String busca, @RequestParam(required = false) Status_veiculo status,
+            @RequestParam(defaultValue = "") String tipo) {
         int numeroPagina = Math.max(1, pagina);
 
-        Page<Carreta> carretasAtivas = carretasRepository.findAllByAtivo(true,
-                PageRequest.of(numeroPagina - 1, 10, Sort.by("id")));
-
+        busca = busca.strip();
+        boolean filtrado = !busca.isEmpty() || status != null || !tipo.isBlank();
+        PageRequest paginacao = PageRequest.of(numeroPagina - 1, 10, Sort.by("id"));
+        Page<Carreta> carretasAtivas = filtrado
+                ? carretasRepository.buscarAtivos(busca, status, tipo, paginacao)
+                : carretasRepository.findAllByAtivo(true, paginacao);
         int ultimaPagina = Math.max(1, carretasAtivas.getTotalPages());
 
         if (numeroPagina > ultimaPagina) {
-            return new ModelAndView("redirect:/carretas?pagina=" + ultimaPagina);
+            return new ModelAndView("redirect:/carretas?pagina=" + ultimaPagina)
+                    .addObject("busca", busca).addObject("status", status).addObject("tipo", tipo);
 
         }
         ModelAndView mv = new ModelAndView("carretas/index");
         mv.addObject("paginaAtiva", "carretas");
         mv.addObject("carretas", carretasAtivas.getContent());
-        mv.addObject("totalCarretas", carretasAtivas.getTotalElements());
+        long cadastrados = carretasRepository.count();
+        mv.addObject("totalCarretas", cadastrados);
+        mv.addObject("totalInativos", cadastrados - (filtrado ? carretasRepository.countByAtivoTrue() : carretasAtivas.getTotalElements()));
+        mv.addObject("totalOciosas", carretasRepository.countByAtivoTrueAndStatus(Status_veiculo.OCIOSO));
+        mv.addObject("totalEmViagem", carretasRepository.countByAtivoTrueAndStatus(Status_veiculo.EM_VIAGEM));
+        mv.addObject("totalEmManutencao", carretasRepository.countByAtivoTrueAndStatus(Status_veiculo.EM_MANUTENCAO));
         mv.addObject("paginaCarretas", carretasAtivas);
         mv.addObject("numeroPagina", numeroPagina);
         mv.addObject("primeiroRegistro", carretasAtivas.getPageable().getOffset() + 1);
         mv.addObject("ultimoRegistro",
                 carretasAtivas.getPageable().getOffset() + carretasAtivas.getNumberOfElements());
 
+        mv.addObject("busca", busca);
+        mv.addObject("statusSelecionado", status);
+        mv.addObject("tipo", tipo);
+        mv.addObject("tipos", carretasRepository.listarTiposAtivos());
         return mv;
     }
 

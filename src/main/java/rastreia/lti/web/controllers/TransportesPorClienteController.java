@@ -79,35 +79,37 @@ public class TransportesPorClienteController {
         }
 
         StringBuilder sql = new StringBuilder("""
-                SELECT transporte_id, id_lti,
-                       COALESCE(NULLIF(cliente_nome_fantasia, ''), NULLIF(cliente_razao_social, '')) AS cliente,
-                       transporte_criado_em, origem, destino_final, peso_total, transporte_status
-                FROM vw_transportes_por_cliente
+                SELECT t.id AS transporte_id, t.id_lti,
+                       COALESCE(NULLIF(c.nome_fantasia, ''), NULLIF(c.razao_social, ''), CONCAT('Cliente #', c.id)) AS cliente,
+                       t.criado_em AS transporte_criado_em, t.origem, t.destino_final, t.peso_total,
+                       LOWER(t.status) AS transporte_status
+                FROM transporte t
+                LEFT JOIN clientes c ON c.id = t.id_cliente
                 WHERE 1 = 1
                 """);
         var parametros = new MapSqlParameterSource();
         if (cliente != null) {
-            sql.append(" AND id_cliente = :cliente");
+            sql.append(" AND t.id_cliente = :cliente");
             parametros.addValue("cliente", cliente);
         }
         if (inicio != null) {
-            sql.append(" AND transporte_criado_em >= :inicio AND transporte_criado_em < :fimExclusivo");
+            sql.append(" AND t.criado_em >= :inicio AND t.criado_em < :fimExclusivo");
             parametros.addValue("inicio", inicio.atStartOfDay());
             parametros.addValue("fimExclusivo", fim.plusDays(1).atStartOfDay());
         }
         if (!status.isEmpty()) {
-            sql.append(" AND transporte_status = :status");
+            sql.append(" AND LOWER(t.status) = :status");
             parametros.addValue("status", status);
         }
         if (!origem.isBlank()) {
-            sql.append(" AND LOCATE(:origem, origem) > 0");
+            sql.append(" AND LOCATE(:origem, t.origem) > 0");
             parametros.addValue("origem", origem.strip());
         }
         if (!destino.isBlank()) {
-            sql.append(" AND LOCATE(:destino, destino_final) > 0");
+            sql.append(" AND LOCATE(:destino, t.destino_final) > 0");
             parametros.addValue("destino", destino.strip());
         }
-        sql.append(" ORDER BY transporte_criado_em DESC, transporte_id DESC");
+        sql.append(" ORDER BY t.criado_em DESC, t.id DESC");
         return jdbc.query(sql.toString(), parametros, (rs, linha) -> new TransporteLinha(
                 rs.getLong("transporte_id"), rs.getString("id_lti"), rs.getString("cliente"),
                 rs.getTimestamp("transporte_criado_em").toLocalDateTime().format(DATA_HORA),
@@ -304,9 +306,9 @@ public class TransportesPorClienteController {
                      GROUP BY r.id, r.placa ORDER BY 3 DESC, 1, 2
                     """, parametros, "Veículo", "Placa", "Etapas", "Transportes distintos");
             case "status" -> consultarTabela("""
-                    SELECT t.status, COUNT(*)
+                    SELECT LOWER(t.status), COUNT(*)
                     FROM transporte t WHERE 1 = 1
-                    """ + periodo + " GROUP BY t.status ORDER BY 2 DESC, 1",
+                    """ + periodo + " GROUP BY LOWER(t.status) ORDER BY 2 DESC, 1",
                     parametros, "Status", "Transportes");
             case "ocupacao" -> consultarTabela("""
                     WITH etapas_ordenadas AS (
@@ -356,7 +358,7 @@ public class TransportesPorClienteController {
                     SELECT COALESCE(NULLIF(c.nome_fantasia, ''), c.razao_social, 'Sem cliente'),
                            DATE_FORMAT(t.criado_em, '%m/%Y'), COUNT(*), COUNT(t.peso_total), SUM(t.peso_total)
                     FROM transporte t LEFT JOIN clientes c ON c.id = t.id_cliente
-                    WHERE t.status = 'entregue'
+                    WHERE LOWER(t.status) = 'entregue'
                     """ + periodo + """
                      GROUP BY c.id, c.nome_fantasia, c.razao_social, DATE_FORMAT(t.criado_em, '%m/%Y'),
                               YEAR(t.criado_em), MONTH(t.criado_em)
@@ -372,7 +374,7 @@ public class TransportesPorClienteController {
                     LEFT JOIN (SELECT DISTINCT id_transporte FROM transporte_pedido) p ON p.id_transporte = t.id
                     LEFT JOIN (SELECT DISTINCT id_transporte FROM transporte_nfe) n ON n.id_transporte = t.id
                     LEFT JOIN (SELECT DISTINCT id_transporte FROM transporte_invoice) i ON i.id_transporte = t.id
-                    WHERE t.status <> 'cancelado'
+                    WHERE LOWER(t.status) <> 'cancelado'
                       AND (p.id_transporte IS NULL OR n.id_transporte IS NULL OR i.id_transporte IS NULL)
                     """ + periodo + " ORDER BY t.criado_em DESC, t.id DESC",
                     parametros, "ID do transporte", "Código LTI", "Origem", "Destino", "Sem vínculo");

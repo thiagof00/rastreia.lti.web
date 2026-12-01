@@ -17,6 +17,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import rastreia.lti.web.models.Motorista;
+import rastreia.lti.web.models.enums.Status_motorista;
 import rastreia.lti.web.repository.MotoristaRepository;
 
 @Controller
@@ -26,18 +27,29 @@ public class MotoristasController {
     MotoristaRepository motoristaRepository;
 
     @GetMapping("/motoristas")
-    public ModelAndView index(@RequestParam(defaultValue = "1") int pagina) {
+    public ModelAndView index(@RequestParam(defaultValue = "1") int pagina,
+            @RequestParam(defaultValue = "") String busca, @RequestParam(required = false) Status_motorista status) {
         int numeroPagina = Math.max(1, pagina);
 
-        Page<Motorista> motoristasAtivos = motoristaRepository.findAllByAtivo(true,
-                PageRequest.of(numeroPagina - 1, 10, Sort.by("id")));
+        busca = busca.strip();
+        boolean filtrado = !busca.isEmpty() || status != null;
+        PageRequest paginacao = PageRequest.of(numeroPagina - 1, 10, Sort.by("id"));
+        Page<Motorista> motoristasAtivos = filtrado
+                ? motoristaRepository.buscarAtivos(busca, status, paginacao)
+                : motoristaRepository.findAllByAtivo(true, paginacao);
         int ultimaPagina = Math.max(1, motoristasAtivos.getTotalPages());
         if (numeroPagina > ultimaPagina) {
-            return new ModelAndView("redirect:/motoristas?pagina=" + ultimaPagina);
+            return new ModelAndView("redirect:/motoristas?pagina=" + ultimaPagina)
+                    .addObject("busca", busca).addObject("status", status);
         }
 
         ModelAndView mv = new ModelAndView("motoristas/index");
-        mv.addObject("totalMotoristas", motoristasAtivos.getTotalElements());
+        long cadastrados = motoristaRepository.count();
+        mv.addObject("totalMotoristas", cadastrados);
+        mv.addObject("totalInativos", cadastrados - (filtrado ? motoristaRepository.countByAtivoTrue() : motoristasAtivos.getTotalElements()));
+        mv.addObject("totalOciosos", motoristaRepository.countByAtivoTrueAndStatus(Status_motorista.OCIOSO));
+        mv.addObject("totalEmViagem", motoristaRepository.countByAtivoTrueAndStatus(Status_motorista.EM_VIAGEM));
+        mv.addObject("totalOcupados", motoristaRepository.countByAtivoTrueAndStatus(Status_motorista.OCUPADO));
         mv.addObject("motoristas", motoristasAtivos.getContent());
         mv.addObject("paginaMotoristas", motoristasAtivos);
         mv.addObject("numeroPagina", numeroPagina);
@@ -45,6 +57,8 @@ public class MotoristasController {
         mv.addObject("ultimoRegistro",
                 motoristasAtivos.getPageable().getOffset() + motoristasAtivos.getNumberOfElements());
         mv.addObject("paginaAtiva", "motoristas");
+        mv.addObject("busca", busca);
+        mv.addObject("statusSelecionado", status);
         return mv;
     }
 

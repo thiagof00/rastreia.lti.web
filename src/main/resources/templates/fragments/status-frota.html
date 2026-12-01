@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+    <th:block th:fragment="status(status)" th:switch="${status?.name()}">
+        <span th:case="'OCIOSO'" class="badge badge-green">Ocioso</span>
+        <span th:case="'EM_VIAGEM'" class="badge badge-amber">Em viagem</span>
+        <span th:case="'EM_MANUTENCAO'" class="badge badge-blue">Em manutenção</span>
+        <span th:case="'OCUPADO'" class="badge badge-purple">Ocupado</span>
+        <span th:case="*" class="badge badge-gray">—</span>
+    </th:block>
+</body>
+</html>

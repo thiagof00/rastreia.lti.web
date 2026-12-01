@@ -24,8 +24,8 @@
                             <label class="field-label" for="origem">Origem <span class="req">*</span></label>
                             <div class="input-wrap">
                                 <i class="ti ti-map-2 icon-left"></i>
-                                <input type="text" id="origem" name="origem" maxlength="100"
-                                    th:value="${solicitacao?.origem}" th:readonly="${solicitacao != null}" required>
+                                <input type="text" id="origem" name="origem" maxlength="20"
+                                    th:value="${solicitacao != null ? solicitacao.origem : cadastro?.origem}" th:readonly="${solicitacao != null}" required>
                             </div>
                         </div>
                         <div class="field">
@@ -33,15 +33,15 @@
                                     class="req">*</span></label>
                             <div class="input-wrap">
                                 <i class="ti ti-map-check icon-left"></i>
-                                <input type="text" id="destinoFinal" name="destinoFinal" maxlength="100"
-                                    th:value="${solicitacao?.destino_final}" th:readonly="${solicitacao != null}" required>
+                                <input type="text" id="destinoFinal" name="destinoFinal" maxlength="20"
+                                    th:value="${solicitacao != null ? solicitacao.destino_final : cadastro?.destinoFinal}" th:readonly="${solicitacao != null}" required>
                             </div>
                         </div>
                         <div class="field">
                             <label class="field-label" for="idLti">ID LTI</label>
                             <div class="input-wrap">
                                 <i class="ti ti-id icon-left"></i>
-                                <input type="text" id="idLti" name="idLti" maxlength="20" th:value="${idLtiInformado}">
+                                <input type="text" id="idLti" name="idLti" maxlength="20" th:value="${solicitacao != null ? idLtiInformado : cadastro?.idLti}">
                             </div>
                         </div>
                         <div class="field">
@@ -49,7 +49,7 @@
                             <div class="input-wrap">
                                 <i class="ti ti-weight icon-left"></i>
                                 <input type="number" id="pesoTotal" name="pesoTotal" step="0.01" min="0"
-                                    th:required="${solicitacao == null}" th:value="${pesoInformado}">
+                                    th:required="${solicitacao == null}" th:value="${solicitacao != null ? pesoInformado : cadastro?.pesoTotal}">
                             </div>
                         </div>
                         <div class="field">
@@ -57,7 +57,16 @@
                             <div class="input-wrap">
                                 <i class="ti ti-map-pin-down icon-left"></i>
                                 <input type="text" id="localidade" name="localidade" maxlength="100"
-                                    th:value="${solicitacao?.localidade}" th:readonly="${solicitacao != null}">
+                                    th:value="${solicitacao != null ? solicitacao.localidade : cadastro?.localidade}" th:readonly="${solicitacao != null}">
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label class="field-label" for="proximaParada">Próxima parada <span class="req">*</span></label>
+                            <div class="input-wrap">
+                                <i class="ti ti-map-pin icon-left"></i>
+                                <input type="text" id="proximaParada" name="proximaParada" maxlength="100" required
+                                    th:value="${solicitacao != null ? proximaParadaInformada : cadastro?.proximaParada}">
                             </div>
                         </div>
 
@@ -68,7 +77,7 @@
                                 <input th:if="${solicitacao != null}" type="text" id="idCliente" readonly
                                     th:value="${solicitacao.cliente.razao_social ?: solicitacao.cliente.cnpj}">
                                 <select th:unless="${solicitacao != null}" id="idCliente" name="idCliente" class="filter-input" required>
-                                    <option th:each="cliente : ${clientes}" th:value="${cliente.id}"
+                                    <option th:each="cliente : ${clientes}" th:value="${cliente.id}" th:selected="${cadastro?.idCliente == cliente.id}"
                                         th:text="|CNPJ ${cliente.cnpj} - ${cliente.razao_social}|"></option>
                                 </select>
                             </div>
@@ -126,7 +135,7 @@
                                     th:text="${documento.numero}"></span>
                             </th:block>
                             <th:block th:unless="${solicitacao != null}">
-                                <div th:replace="~{fragments/documentos-carga :: campos('numerosInvoice', 'Invoices', 'Adicionar invoice', ${null}, false)}"></div>
+                                <div th:replace="~{fragments/documentos-carga :: campos('numerosInvoice', 'Invoices', 'Adicionar invoice', ${cadastro?.numerosInvoice}, false)}"></div>
                             </th:block>
                         </div>
 
@@ -136,7 +145,7 @@
                                 <span class="detalhe-tag td-mono" th:each="documento : ${solicitacao.notas}"
                                     th:text="${documento.numero}"></span>
                             </div>
-                            <div th:replace="~{fragments/documentos-carga :: campos('numerosNfe', 'Notas fiscais', 'Adicionar nota', ${notasInformadas}, false)}"></div>
+                            <div th:replace="~{fragments/documentos-carga :: campos('numerosNfe', 'Notas fiscais', 'Adicionar nota', ${solicitacao != null ? notasInformadas : cadastro?.numerosNfe}, false)}"></div>
                         </div>
 
                         <div class="field">
@@ -146,7 +155,7 @@
                                     th:text="${documento.numero}"></span>
                             </th:block>
                             <th:block th:unless="${solicitacao != null}">
-                                <div th:replace="~{fragments/documentos-carga :: campos('numerosPo', 'Pedidos (PO)', 'Adicionar pedido', ${null}, false)}"></div>
+                                <div th:replace="~{fragments/documentos-carga :: campos('numerosPo', 'Pedidos (PO)', 'Adicionar pedido', ${cadastro?.numerosPo}, false)}"></div>
                             </th:block>
                         </div>
 

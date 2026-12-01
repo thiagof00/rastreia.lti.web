@@ -12,6 +12,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import rastreia.lti.web.models.Cliente;
+import rastreia.lti.web.models.enums.Status_transporte;
 import rastreia.lti.web.repository.ClienteRepository;
 import rastreia.lti.web.repository.UsuarioRepository;
 
@@ -29,21 +30,27 @@ public class ClientesController {
     @GetMapping("/clientes")
     public ModelAndView index(
             @RequestParam(name = "pagina", defaultValue = "1") int pagina,
-            @RequestParam(name = "busca", defaultValue = "") String busca) {
+            @RequestParam(name = "busca", defaultValue = "") String busca, @RequestParam(required = false) Boolean ativo) {
         int numeroPagina = Math.max(1, pagina);
         busca = busca.strip();
         PageRequest paginacao = PageRequest.of(numeroPagina - 1, 10, Sort.by("id"));
-        Page<Cliente> clientes = busca.isEmpty()
-                ? clienteRepository.findAll(paginacao)
-                : clienteRepository.buscar(busca, paginacao);
+        boolean filtrado = !busca.isEmpty() || ativo != null;
+        Page<Cliente> clientes = filtrado ? clienteRepository.buscar(busca, ativo, paginacao)
+                : clienteRepository.findAll(paginacao);
         int ultimaPagina = Math.max(1, clientes.getTotalPages());
         if (numeroPagina > ultimaPagina) {
-            return new ModelAndView("redirect:/clientes?pagina=" + ultimaPagina).addObject("busca", busca);
+            return new ModelAndView("redirect:/clientes?pagina=" + ultimaPagina).addObject("busca", busca).addObject("ativo", ativo);
         }
 
         ModelAndView mv = new ModelAndView("clientes/index");
-        mv.addObject("totalClientes", busca.isEmpty() ? clientes.getTotalElements() : clienteRepository.count());
+        long cadastrados = filtrado ? clienteRepository.count() : clientes.getTotalElements();
+        long acessoAtivo = clienteRepository.countByUsuarioAtivoTrue();
+        mv.addObject("totalClientes", cadastrados);
+        mv.addObject("totalAcessoAtivo", acessoAtivo);
+        mv.addObject("totalAcessoInativo", cadastrados - acessoAtivo);
+        mv.addObject("totalComCargaEmViagem", clienteRepository.contarComCargaPorStatus(Status_transporte.EM_ANDAMENTO));
         mv.addObject("busca", busca);
+        mv.addObject("ativoSelecionado", ativo);
         mv.addObject("clientes", clientes.getContent());
         mv.addObject("paginaClientes", clientes);
         mv.addObject("numeroPagina", numeroPagina);

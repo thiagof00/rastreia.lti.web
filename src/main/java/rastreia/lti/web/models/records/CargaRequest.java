@@ -9,6 +9,7 @@ public record CargaRequest(
         String destinoFinal,
         Double pesoTotal,
         String localidade,
+        String proximaParada,
         List<String> numerosInvoice,
         List<String> numerosNfe,
         List<String> numerosPo,

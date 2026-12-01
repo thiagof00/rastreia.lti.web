@@ -11,15 +11,18 @@
                 </div>
             </div>
             <div class="topbar-right">
-                <div class="search-wrap"><i class="ti ti-search"></i><input class="search-input"
-                        placeholder="Buscar por placa ou tipo..."></div>
+                <form class="search-wrap search-wrap-expanded" id="busca-lista" method="get" th:action="@{/caminhoes}">
+                    <i class="ti ti-search" aria-hidden="true"></i>
+                    <input class="search-input" type="search" name="busca" th:value="${busca}"
+                        aria-label="Buscar caminhoes" placeholder="Buscar por placa, marca ou modelo…">
+                </form>
                 <button class="btn btn-primary" th:onclick="|window.location.href='@{/novo-caminhao}'|"><i
                         class="ti ti-plus"></i>
                     Cadastrar</button>
             </div>
         </header>
         <main class="content">
-            <div class="stats-row cols-4">
+            <div class="stats-row cols-auto">
                 <div class="stat-card">
                     <div class="stat-icon si-purple"><i class="ti ti-steering-wheel"></i></div>
                     <div class="stat-body">
@@ -30,22 +33,29 @@
                 <div class="stat-card">
                     <div class="stat-icon si-green"><i class="ti ti-circle-check"></i></div>
                     <div class="stat-body">
-                        <div class="stat-value" style="color:var(--green-600)">4</div>
+                        <div class="stat-value" style="color:var(--green-600)" th:text="${totalOciosos}"></div>
                         <div class="stat-label">Ociosos</div>
                     </div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-icon si-amber"><i class="ti ti-route"></i></div>
                     <div class="stat-body">
-                        <div class="stat-value" style="color:var(--amber-600)">6</div>
+                        <div class="stat-value" style="color:var(--amber-600)" th:text="${totalEmViagem}"></div>
                         <div class="stat-label">Em viagem</div>
                     </div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-icon si-blue"><i class="ti ti-tool"></i></div>
                     <div class="stat-body">
-                        <div class="stat-value" style="color:var(--blue-600)">2</div>
+                        <div class="stat-value" style="color:var(--blue-600)" th:text="${totalEmManutencao}"></div>
                         <div class="stat-label">Em manutenção</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon si-gray"><i class="ti ti-circle-x"></i></div>
+                    <div class="stat-body">
+                        <div class="stat-value" style="color:var(--gray-600)" th:text="${totalInativos}"></div>
+                        <div class="stat-label">Inativos</div>
                     </div>
                 </div>
             </div>
@@ -53,18 +63,19 @@
                 <div class="card-header">
                     <div class="card-title"><i class="ti ti-list"></i> Lista de caminhões</div>
                     <div class="card-actions">
-                        <select class="filter-select">
-                            <option>Todos os status</option>
-                            <option>Ocioso</option>
-                            <option>Em viagem</option>
-                            <option>Em manutenção</option>
+                        <select class="filter-select" name="status" form="busca-lista" aria-label="Status">
+                            <option value="">Todos os status</option>
+                            <option value="OCIOSO" th:selected="${statusSelecionado?.name() == 'OCIOSO'}">Ocioso</option>
+                            <option value="EM_VIAGEM" th:selected="${statusSelecionado?.name() == 'EM_VIAGEM'}">Em viagem</option>
+                            <option value="EM_MANUTENCAO" th:selected="${statusSelecionado?.name() == 'EM_MANUTENCAO'}">Em manutenção</option>
                         </select>
-                        <select class="filter-select">
-                            <option>Todos os tipos</option>
-                            <option>Toco</option>
-                            <option>Truck</option>
-                            <option>Cavalo Mecânico</option>
+                        <select class="filter-select" name="modelo" form="busca-lista" aria-label="Modelo">
+                        <option value="">Todos os modelos</option>
+                            <option th:each="opcao : ${modelos}" th:value="${opcao}" th:text="${opcao}"
+                                th:selected="${opcao == modelo}"></option>
                         </select>
+                        <button class="btn btn-outline" type="submit" form="busca-lista">Filtrar</button>
+                        <a class="btn btn-ghost" th:href="@{/caminhoes}" th:if="${!#strings.isEmpty(busca) || statusSelecionado != null || !#strings.isEmpty(modelo)}">Limpar</a>
                     </div>
                 </div>
                 <div class="table-wrap">
@@ -84,7 +95,7 @@
 
                                 <td th:text="${caminhao.getPlaca()}" class="td-mono">ABC-1234</td>
                                 <td th:text="${caminhao.getModelo()}">Cavalo Mecânico 6x4</td>
-                                <td><span class="badge badge-amber" th:text="${caminhao.getStatus()}">Em viagem</span>
+                                <td><span th:replace="~{fragments/status-frota :: status(${caminhao.status})}"></span>
                                 </td>
                                 <td>Carga <span>#001</span></td>
                                 <td>
@@ -107,20 +118,20 @@
                 </div>
                 <div class="pagination">
                     <span class="pagination-info"
-                        th:text="${totalCaminhoes == 0} ? 'Nenhum caminhão cadastrado' : |Mostrando ${primeiroRegistro}–${ultimoRegistro} de ${totalCaminhoes} registros|"></span>
+                        th:text="${paginaCaminhoes.totalElements == 0} ? 'Nenhum caminhão encontrado' : |Mostrando ${primeiroRegistro}–${ultimoRegistro} de ${paginaCaminhoes.totalElements} registros|"></span>
                     <nav class="pagination-btns" aria-label="Páginas de caminhões"
                         th:if="${paginaCaminhoes.totalPages > 1}">
                         <a class="page-btn" aria-label="Página anterior" th:if="${paginaCaminhoes.hasPrevious()}"
-                            th:href="@{/caminhoes(pagina=${numeroPagina - 1})}"><i class="ti ti-chevron-left"></i></a>
+                            th:href="@{/caminhoes(pagina=${numeroPagina - 1}, busca=${busca}, status=${statusSelecionado}, modelo=${modelo})}"><i class="ti ti-chevron-left"></i></a>
                         <button class="page-btn" type="button" aria-label="Página anterior"
                             th:unless="${paginaCaminhoes.hasPrevious()}" disabled><i
                                 class="ti ti-chevron-left"></i></button>
                         <a class="page-btn" th:each="pagina : ${#numbers.sequence(1, paginaCaminhoes.totalPages)}"
-                            th:href="@{/caminhoes(pagina=${pagina})}" th:text="${pagina}"
+                            th:href="@{/caminhoes(pagina=${pagina}, busca=${busca}, status=${statusSelecionado}, modelo=${modelo})}" th:text="${pagina}"
                             th:classappend="${pagina == numeroPagina} ? 'active'"
                             th:attr="aria-current=${pagina == numeroPagina} ? 'page' : null"></a>
                         <a class="page-btn" aria-label="Próxima página" th:if="${paginaCaminhoes.hasNext()}"
-                            th:href="@{/caminhoes(pagina=${numeroPagina + 1})}"><i class="ti ti-chevron-right"></i></a>
+                            th:href="@{/caminhoes(pagina=${numeroPagina + 1}, busca=${busca}, status=${statusSelecionado}, modelo=${modelo})}"><i class="ti ti-chevron-right"></i></a>
                         <button class="page-btn" type="button" aria-label="Próxima página"
                             th:unless="${paginaCaminhoes.hasNext()}" disabled><i
                                 class="ti ti-chevron-right"></i></button>
