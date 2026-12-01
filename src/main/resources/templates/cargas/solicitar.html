@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout(~{::content})}">
+<body>
+    <th:block th:fragment="content">
+        <main class="content-formCarga">
+            <form th:action="@{/minhas-cargas/solicitar}" method="post" class="form-card">
+                <input type="hidden" name="token" th:value="${token}">
+                <div class="form-card-header">
+                    <div class="form-card-title"><i class="ti ti-package"></i> Solicitar carga</div>
+                    <a class="btn btn-ghost btn-sm" th:href="@{/minhas-cargas}">Voltar</a>
+                </div>
+                <div class="form-card-body">
+                    <div class="fields-grid">
+                        <div class="field">
+                            <label class="field-label" for="origem">Origem <span class="req">*</span></label>
+                            <div class="input-wrap">
+                                <i class="ti ti-map-2 icon-left"></i>
+                                <input type="text" id="origem" name="origem" maxlength="20" required th:value="${solicitacao.origem}">
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field-label" for="destinoFinal">Destino <span class="req">*</span></label>
+                            <div class="input-wrap">
+                                <i class="ti ti-map-check icon-left"></i>
+                                <input type="text" id="destinoFinal" name="destinoFinal" maxlength="20" required th:value="${solicitacao.destinoFinal}">
+                            </div>
+                        </div>
+                        <div class="field">
+                            <div th:replace="~{fragments/documentos-carga :: campos('numerosInvoice', 'Invoices', 'Adicionar invoice', ${solicitacao.numerosInvoice}, true)}"></div>
+                        </div>
+                        <div class="field">
+                            <div th:replace="~{fragments/documentos-carga :: campos('numerosNfe', 'Notas fiscais (opcional)', 'Adicionar nota', ${solicitacao.numerosNfe}, false)}"></div>
+                        </div>
+                        <div class="field">
+                            <div th:replace="~{fragments/documentos-carga :: campos('numerosPo', 'Pedidos (PO)', 'Adicionar pedido', ${solicitacao.numerosPo}, true)}"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-footer">
+                    <div class="form-footer-right">
+                        <a class="btn btn-cancel" th:href="@{/minhas-cargas}">Cancelar</a>
+                        <button type="submit" class="btn btn-submit">Enviar solicitação</button>
+                    </div>
+                </div>
+            </form>
+        </main>
+        <script th:replace="~{fragments/documentos-carga :: script}"></script>
+    </th:block>
+</body>
+</html>

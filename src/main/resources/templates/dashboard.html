@@ -1,32 +1,27 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout(~{::content})}">
-
 <body>
     <th:block th:fragment="content">
-
         <header class="topbar">
             <div class="topbar-left">
                 <div class="page-title">Dashboard</div>
                 <div class="breadcrumb">
-                    <i class="ti ti-chevron-right" style="font-size:14px;"></i>
+                    <i class="ti ti-chevron-right"></i>
                     <span>Visão geral</span>
                 </div>
             </div>
             <div class="topbar-right">
-              
-                <button class="btn"><i class="ti ti-refresh"></i> Atualizar</button>
-                <button class="btn btn-primary"><i class="ti ti-plus"></i> Nova carga</button>
+                <a class="btn" th:href="@{/dashboard(status=${statusSelecionado},origem=${origemSelecionada})}">
+                    <i class="ti ti-refresh"></i> Atualizar
+                </a>
+                <a class="btn btn-primary" th:href="@{/nova-carga}"><i class="ti ti-plus"></i> Nova carga</a>
             </div>
         </header>
 
-        <!-- Content -->
         <main class="content">
-
-            <!-- ── Métricas ── -->
-            <div>
+            <section>
                 <div class="section-head">
                     <div class="section-title"><i class="ti ti-chart-pie"></i> Resumo geral</div>
-                    <span style="font-size:12px; color:var(--text-3);">Atualizado agora</span>
                 </div>
                 <div class="metrics-grid">
                     <div class="metric-card purple">
@@ -34,422 +29,150 @@
                             <div class="metric-label">Total de cargas</div>
                             <div class="metric-icon"><i class="ti ti-package"></i></div>
                         </div>
-                        <div class="metric-value">24</div>
-                        <div class="metric-sub">todas as cargas</div>
+                        <div class="metric-value" th:text="${totalCargas}"></div>
                     </div>
                     <div class="metric-card amber">
                         <div class="metric-top">
                             <div class="metric-label">Em viagem</div>
                             <div class="metric-icon"><i class="ti ti-route"></i></div>
                         </div>
-                        <div class="metric-value">9</div>
-                        <div class="metric-sub">em trânsito agora</div>
+                        <div class="metric-value" th:text="${totalEmTransito}"></div>
                     </div>
                     <div class="metric-card green">
                         <div class="metric-top">
                             <div class="metric-label">Concluídas</div>
                             <div class="metric-icon"><i class="ti ti-circle-check"></i></div>
                         </div>
-                        <div class="metric-value">15</div>
-                        <div class="metric-sub">entregues com sucesso</div>
+                        <div class="metric-value" th:text="${totalConcluidas}"></div>
                     </div>
-                    
                 </div>
-            </div>
+            </section>
 
-            <!-- ── Lista de cargas ── -->
-            <div>
+            <section>
                 <div class="section-head">
-                    <div class="section-title"><i class="ti ti-package"></i> Lista de cargas</div>
-                    <button class="btn"><i class="ti ti-external-link"></i> Ver todas</button>
+                    <div class="section-title"><i class="ti ti-package"></i> Cargas recentes</div>
+                    <a class="btn" th:href="@{/cargas}"><i class="ti ti-external-link"></i> Ver todas</a>
                 </div>
                 <div class="card">
                     <div class="tab-bar">
-                        <div class="tab active">Todas <span
-                                style="font-size:11px; margin-left:4px; color:var(--text-3);">24</span></div>
-                        <div class="tab">Em viagem <span
-                                style="font-size:11px; margin-left:4px; color:var(--text-3);">9</span></div>
-                        <div class="tab">Concluídas <span
-                                style="font-size:11px; margin-left:4px; color:var(--text-3);">15</span></div>
+                        <a class="tab" th:classappend="${statusSelecionado == null} ? 'active'"
+                            th:href="@{/dashboard(origem=${origemSelecionada})}">
+                            Todas <span th:text="${totalCargas}"></span>
+                        </a>
+                        <a class="tab" th:classappend="${statusSelecionado?.name() == 'EM_ANDAMENTO'} ? 'active'"
+                            th:href="@{/dashboard(status=EM_ANDAMENTO,origem=${origemSelecionada})}">
+                            Em viagem <span th:text="${totalEmTransito}"></span>
+                        </a>
+                        <a class="tab" th:classappend="${statusSelecionado?.name() == 'ENTREGUE'} ? 'active'"
+                            th:href="@{/dashboard(status=ENTREGUE,origem=${origemSelecionada})}">
+                            Concluídas <span th:text="${totalConcluidas}"></span>
+                        </a>
                     </div>
-                    <div class="filter-row">
-                        <span class="filter-label">Filtrar por:</span>
-                        <select class="filter-select">
-                            <option>Todos os status</option>
-                            <option>Em viagem</option>
-                            <option>Concluído</option>
+                    <form class="filter-row" method="get" th:action="@{/dashboard}">
+                        <label class="filter-label" for="status">Status</label>
+                        <select class="filter-select" id="status" name="status">
+                            <option value="">Todos os status</option>
+                            <option value="ABERTO" th:selected="${statusSelecionado?.name() == 'ABERTO'}">Aberta</option>
+                            <option value="EM_ANDAMENTO" th:selected="${statusSelecionado?.name() == 'EM_ANDAMENTO'}">Em viagem</option>
+                            <option value="ENTREGUE" th:selected="${statusSelecionado?.name() == 'ENTREGUE'}">Concluída</option>
+                            <option value="CANCELADO" th:selected="${statusSelecionado?.name() == 'CANCELADO'}">Cancelada</option>
                         </select>
-                        <select class="filter-select">
-                            <option>Todas as origens</option>
-                            <option>São Paulo</option>
-                            <option>Rio de Janeiro</option>
+                        <label class="filter-label" for="origem">Origem</label>
+                        <select class="filter-select" id="origem" name="origem">
+                            <option value="">Todas as origens</option>
+                            <option th:each="origem : ${origens}" th:value="${origem}" th:text="${origem}"
+                                th:selected="${origem == origemSelecionada}"></option>
                         </select>
-                    </div>
+                        <button class="btn" type="submit">Filtrar</button>
+                    </form>
                     <div class="table-wrap">
                         <table>
-                            <thead>
-                                <tr>
-                                    <th>ID</th>
-                                    <th>Invoice</th>
-                                    <th>PO</th>
-                                    <th>Nota fiscal</th>
-                                    <th>Origem</th>
-                                    <th>Localidade atual</th>
-                                    <th>Destino</th>
-                                    <th>Status</th>
-                                    <th></th>
-                                </tr>
-                            </thead>
+                            <thead><tr th:replace="~{fragments/carga-resumo :: cabecalho}"></tr></thead>
                             <tbody>
-                                <tr>
-                                    <td class="td-mono">#001</td>
-                                    <td class="td-mono">100123</td>
-                                    <td><span class="td-link">PO-2025-001</span></td>
-                                    <td class="td-mono">NF-4521</td>
-                                    <td>São Paulo, SP</td>
-                                    <td>Curitiba, PR</td>
-                                    <td>Florianópolis, SC</td>
-                                    <td><span class="badge badge-amber">Em viagem</span></td>
-                                    <td>
-                                        <div class="row-actions">
-                                            <button class="row-btn" title="Ver etapas"><i
-                                                    class="ti ti-eye"></i></button>
-                                            <button class="row-btn" title="Editar"><i class="ti ti-edit"></i></button>
-                                            <button class="row-btn danger" title="Excluir"><i
-                                                    class="ti ti-trash"></i></button>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td class="td-mono">#002</td>
-                                    <td class="td-mono">100456</td>
-                                    <td><span class="td-link">PO-2025-002</span></td>
-                                    <td class="td-mono">NF-4522</td>
-                                    <td>Campinas, SP</td>
-                                    <td>Florianópolis, SC</td>
-                                    <td>Porto Alegre, RS</td>
-                                    <td><span class="badge badge-green">Concluído</span></td>
-                                    <td>
-                                        <div class="row-actions">
-                                            <button class="row-btn" title="Ver etapas"><i
-                                                    class="ti ti-eye"></i></button>
-                                            <button class="row-btn" title="Editar"><i class="ti ti-edit"></i></button>
-                                            <button class="row-btn danger" title="Excluir"><i
-                                                    class="ti ti-trash"></i></button>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td class="td-mono">#003</td>
-                                    <td class="td-mono">100789</td>
-                                    <td><span class="td-link">PO-2025-003</span></td>
-                                    <td class="td-mono">NF-4523</td>
-                                    <td>Rio de Janeiro, RJ</td>
-                                    <td>São Paulo, SP</td>
-                                    <td>Belo Horizonte, MG</td>
-                                    <td><span class="badge badge-amber">Em viagem</span></td>
-                                    <td>
-                                        <div class="row-actions">
-                                            <button class="row-btn" title="Ver etapas"><i
-                                                    class="ti ti-eye"></i></button>
-                                            <button class="row-btn" title="Editar"><i class="ti ti-edit"></i></button>
-                                            <button class="row-btn danger" title="Excluir"><i
-                                                    class="ti ti-trash"></i></button>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td class="td-mono">#004</td>
-                                    <td class="td-mono">100999</td>
-                                    <td><span class="td-link">PO-2025-004</span></td>
-                                    <td class="td-mono">NF-4524</td>
-                                    <td>Brasília, DF</td>
-                                    <td>Goiânia, GO</td>
-                                    <td>Uberlândia, MG</td>
-                                    <td><span class="badge badge-green">Concluído</span></td>
-                                    <td>
-                                        <div class="row-actions">
-                                            <button class="row-btn" title="Ver etapas"><i
-                                                    class="ti ti-eye"></i></button>
-                                            <button class="row-btn" title="Editar"><i class="ti ti-edit"></i></button>
-                                            <button class="row-btn danger" title="Excluir"><i
-                                                    class="ti ti-trash"></i></button>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td class="td-mono">#005</td>
-                                    <td class="td-mono">101045</td>
-                                    <td><span class="td-link">PO-2025-005</span></td>
-                                    <td class="td-mono">NF-4525</td>
-                                    <td>Curitiba, PR</td>
-                                    <td>Joinville, SC</td>
-                                    <td>Porto Alegre, RS</td>
-                                    <td><span class="badge badge-amber">Em viagem</span></td>
-                                    <td>
-                                        <div class="row-actions">
-                                            <button class="row-btn" title="Ver etapas"><i
-                                                    class="ti ti-eye"></i></button>
-                                            <button class="row-btn" title="Editar"><i class="ti ti-edit"></i></button>
-                                            <button class="row-btn danger" title="Excluir"><i
-                                                    class="ti ti-trash"></i></button>
-                                        </div>
-                                    </td>
-                                </tr>
+                                <tr th:if="${cargas.isEmpty()}"><td colspan="8">Nenhuma carga encontrada.</td></tr>
+                                <th:block th:each="carga : ${cargas}">
+                                    <tr th:replace="~{fragments/carga-resumo :: linha(${carga})}"></tr>
+                                </th:block>
                             </tbody>
                         </table>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <!-- ── Etapas + Motoristas ── -->
             <div class="grid-2">
-
-                <!-- Etapas de transporte -->
-                <div>
+                <section>
                     <div class="section-head">
-                        <div class="section-title"><i class="ti ti-map-pin"></i> Etapas de transporte</div>
-                        <button class="btn"><i class="ti ti-plus"></i> Nova etapa</button>
+                        <div class="section-title"><i class="ti ti-map-pin"></i> Etapas recentes</div>
+                        <a class="btn" th:href="@{/etapas}">Ver etapas</a>
                     </div>
                     <div class="card">
                         <div class="etapa-list">
-                            <div class="etapa-item">
-                                <div class="etapa-dot moving"><i class="ti ti-truck"></i></div>
-                                <div class="etapa-body">
-                                    <div class="etapa-carga">
-                                        Carga #001
-                                        <span class="badge badge-amber" style="font-size:10px; padding:2px 7px;">Em
-                                            viagem</span>
-                                    </div>
-                                    <div class="etapa-meta">
-                                        <i class="ti ti-user" style="font-size:13px;"></i> Carlos Silva
-                                        <span class="sep">·</span>
-                                        <i class="ti ti-steering-wheel" style="font-size:13px;"></i> ABC-1234
-                                        <span class="sep">·</span>
-                                        <i class="ti ti-truck" style="font-size:13px;"></i> XYZ-001
-                                    </div>
-                                    <div class="etapa-rota">
-                                        São Paulo <span class="arrow">→</span> Curitiba <span class="arrow">→</span>
-                                        Florianópolis
-                                    </div>
+                            <div class="etapa-item" th:if="${etapas.isEmpty()}">Nenhuma etapa cadastrada.</div>
+                            <div class="etapa-item" th:each="etapa : ${etapas}">
+                                <div class="etapa-dot"
+                                    th:classappend="${etapa.carga.status?.name() == 'ENTREGUE'} ? 'done' : 'moving'">
+                                    <i class="ti ti-truck"></i>
                                 </div>
-                            </div>
-
-                            <div class="etapa-item">
-                                <div class="etapa-dot moving"><i class="ti ti-truck"></i></div>
                                 <div class="etapa-body">
                                     <div class="etapa-carga">
-                                        Carga #003
-                                        <span class="badge badge-amber" style="font-size:10px; padding:2px 7px;">Em
-                                            viagem</span>
+                                        <span th:text="|Carga ${etapa.carga.id_lti ?: etapa.carga.id}|"></span>
+                                        <span th:replace="~{fragments/carga-resumo :: status(${etapa.carga.status})}"></span>
                                     </div>
                                     <div class="etapa-meta">
-                                        <i class="ti ti-user" style="font-size:13px;"></i> João Pereira
-                                        <span class="sep">·</span>
-                                        <i class="ti ti-steering-wheel" style="font-size:13px;"></i> DEF-5678
-                                        <span class="sep">·</span>
-                                        <i class="ti ti-truck" style="font-size:13px;"></i> XYZ-002, XYZ-003
+                                        <span th:if="${etapa.motorista != null}">
+                                            <i class="ti ti-user"></i>
+                                            <span th:text="|${etapa.motorista.nome} ${etapa.motorista.sobrenome ?: ''}|"></span>
+                                        </span>
+                                        <span th:if="${etapa.caminhao != null}">
+                                            <i class="ti ti-steering-wheel"></i>
+                                            <span th:text="${etapa.caminhao.placa}"></span>
+                                        </span>
+                                        <span th:if="${etapa.carreta != null}">
+                                            <i class="ti ti-truck"></i>
+                                            <span th:text="${etapa.carreta.placa}"></span>
+                                        </span>
                                     </div>
                                     <div class="etapa-rota">
-                                        Rio de Janeiro <span class="arrow">→</span> São Paulo <span
-                                            class="arrow">→</span> Belo Horizonte
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="etapa-item">
-                                <div class="etapa-dot done"><i class="ti ti-circle-check"></i></div>
-                                <div class="etapa-body">
-                                    <div class="etapa-carga">
-                                        Carga #002
-                                        <span class="badge badge-green"
-                                            style="font-size:10px; padding:2px 7px;">Concluído</span>
-                                    </div>
-                                    <div class="etapa-meta">
-                                        <i class="ti ti-user" style="font-size:13px;"></i> Maria Santos
-                                        <span class="sep">·</span>
-                                        <i class="ti ti-steering-wheel" style="font-size:13px;"></i> GHI-9012
-                                        <span class="sep">·</span>
-                                        <i class="ti ti-truck" style="font-size:13px;"></i> XYZ-004
-                                    </div>
-                                    <div class="etapa-rota">
-                                        Campinas <span class="arrow">→</span> Florianópolis <span class="arrow">→</span>
-                                        Porto Alegre
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="etapa-item">
-                                <div class="etapa-dot moving"><i class="ti ti-truck"></i></div>
-                                <div class="etapa-body">
-                                    <div class="etapa-carga">
-                                        Carga #005
-                                        <span class="badge badge-amber" style="font-size:10px; padding:2px 7px;">Em
-                                            viagem</span>
-                                    </div>
-                                    <div class="etapa-meta">
-                                        <i class="ti ti-user" style="font-size:13px;"></i> Roberto Lima
-                                        <span class="sep">·</span>
-                                        <i class="ti ti-steering-wheel" style="font-size:13px;"></i> JKL-3456
-                                        <span class="sep">·</span>
-                                        <i class="ti ti-truck" style="font-size:13px;"></i> XYZ-005
-                                    </div>
-                                    <div class="etapa-rota">
-                                        Curitiba <span class="arrow">→</span> Joinville <span class="arrow">→</span>
-                                        Porto Alegre
+                                        <span th:text="${etapa.ultima_localidade} ?: '—'"></span>
+                                        <span class="arrow">→</span>
+                                        <span th:text="${etapa.prox_parada} ?: '—'"></span>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
-                </div>
+                </section>
 
-                <!-- Motoristas -->
-                <div>
+                <section>
                     <div class="section-head">
-                        <div class="section-title"><i class="ti ti-users"></i> Motoristas</div>
-                        <button class="btn"><i class="ti ti-user-plus"></i> Cadastrar</button>
+                        <div class="section-title"><i class="ti ti-users"></i> Motoristas ativos</div>
+                        <a class="btn" th:href="@{/motoristas}">Ver motoristas</a>
                     </div>
                     <div class="card">
                         <div class="table-wrap">
                             <table>
                                 <thead>
-                                    <tr>
-                                        <th>Motorista</th>
-                                        <th>CPF</th>
-                                        <th>Status</th>
-                                        <th></th>
-                                    </tr>
+                                    <tr><th>Motorista</th><th>CPF</th><th>Status</th></tr>
                                 </thead>
                                 <tbody>
-                                    <tr>
-                                        <td>
-                                            <span class="driver-avatar">CS</span>
-                                            Carlos Silva
-                                        </td>
-                                        <td class="td-mono">123.456.789-00</td>
-                                        <td><span class="badge badge-amber">Em viagem</span></td>
-                                        <td>
-                                            <div class="row-actions">
-                                                <button class="row-btn" title="Editar"><i
-                                                        class="ti ti-edit"></i></button>
-                                                <button class="row-btn danger" title="Excluir"><i
-                                                        class="ti ti-trash"></i></button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td>
-                                            <span class="driver-avatar">MS</span>
-                                            Maria Santos
-                                        </td>
-                                        <td class="td-mono">987.654.321-00</td>
-                                        <td><span class="badge badge-green">Ocioso</span></td>
-                                        <td>
-                                            <div class="row-actions">
-                                                <button class="row-btn" title="Editar"><i
-                                                        class="ti ti-edit"></i></button>
-                                                <button class="row-btn danger" title="Excluir"><i
-                                                        class="ti ti-trash"></i></button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td>
-                                            <span class="driver-avatar">JP</span>
-                                            João Pereira
-                                        </td>
-                                        <td class="td-mono">111.222.333-00</td>
-                                        <td><span class="badge badge-amber">Em viagem</span></td>
-                                        <td>
-                                            <div class="row-actions">
-                                                <button class="row-btn" title="Editar"><i
-                                                        class="ti ti-edit"></i></button>
-                                                <button class="row-btn danger" title="Excluir"><i
-                                                        class="ti ti-trash"></i></button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td>
-                                            <span class="driver-avatar">AO</span>
-                                            Ana Oliveira
-                                        </td>
-                                        <td class="td-mono">444.555.666-00</td>
-                                        <td><span class="badge badge-gray">Indisponível</span></td>
-                                        <td>
-                                            <div class="row-actions">
-                                                <button class="row-btn" title="Editar"><i
-                                                        class="ti ti-edit"></i></button>
-                                                <button class="row-btn danger" title="Excluir"><i
-                                                        class="ti ti-trash"></i></button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td>
-                                            <span class="driver-avatar">RL</span>
-                                            Roberto Lima
-                                        </td>
-                                        <td class="td-mono">555.666.777-00</td>
-                                        <td><span class="badge badge-amber">Em viagem</span></td>
-                                        <td>
-                                            <div class="row-actions">
-                                                <button class="row-btn" title="Editar"><i
-                                                        class="ti ti-edit"></i></button>
-                                                <button class="row-btn danger" title="Excluir"><i
-                                                        class="ti ti-trash"></i></button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td>
-                                            <span class="driver-avatar">FM</span>
-                                            Felipe Melo
-                                        </td>
-                                        <td class="td-mono">888.999.000-00</td>
-                                        <td><span class="badge badge-green">Ocioso</span></td>
-                                        <td>
-                                            <div class="row-actions">
-                                                <button class="row-btn" title="Editar"><i
-                                                        class="ti ti-edit"></i></button>
-                                                <button class="row-btn danger" title="Excluir"><i
-                                                        class="ti ti-trash"></i></button>
-                                            </div>
+                                    <tr th:if="${motoristas.isEmpty()}"><td colspan="3">Nenhum motorista ativo.</td></tr>
+                                    <tr th:each="motorista : ${motoristas}">
+                                        <td th:text="|${motorista.nome} ${motorista.sobrenome ?: ''}|"></td>
+                                        <td class="td-mono" th:text="${motorista.cpf} ?: '—'"></td>
+                                        <td th:switch="${motorista.status?.name()}">
+                                            <span th:case="'OCIOSO'" class="badge badge-green">Ocioso</span>
+                                            <span th:case="'OCUPADO'" class="badge badge-gray">Ocupado</span>
+                                            <span th:case="'EM_VIAGEM'" class="badge badge-amber">Em viagem</span>
+                                            <span th:case="*" class="badge badge-gray">—</span>
                                         </td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
                     </div>
-                </div>
-
-            </div><!-- /grid-2 -->
-
-        </main><!-- /content -->
-
-
+                </section>
+            </div>
+        </main>
     </th:block>
-
-
-    <script>
-        /* Tab switching */
-        document.querySelectorAll('.tab').forEach(tab => {
-            tab.addEventListener('click', () => {
-                tab.closest('.tab-bar').querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-                tab.classList.add('active');
-            });
-        });
-
-        /* Nav item switching */
-        document.querySelectorAll('.nav-item').forEach(item => {
-            item.addEventListener('click', () => {
-                document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-                if (!item.classList.contains('danger')) item.classList.add('active');
-            });
-        });
-    </script>
-
 </body>
-
 </html>

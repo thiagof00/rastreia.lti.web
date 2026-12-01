@@ -1,16 +1,20 @@
 package rastreia.lti.web.interceptor;
 
 import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.resource.ResourceHttpRequestHandler;
 
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import rastreia.lti.web.models.TipoUsuario;
 import rastreia.lti.web.models.Usuario;
 import rastreia.lti.web.service.AutenticacaoService;
 
 public class AutenticacaoInterceptor implements HandlerInterceptor {
 
     public static final String NOME_COOKIE = "session_token";
+    public static final String CAMINHO_CLIENTE = "/minhas-cargas";
+    public static final String CAMINHO_SOLICITACAO = CAMINHO_CLIENTE + "/solicitar";
 
     private final AutenticacaoService autenticacaoService;
 
@@ -20,13 +24,17 @@ public class AutenticacaoInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        boolean api = request.getRequestURI().startsWith(request.getContextPath() + "/api/");
+        String caminho = request.getRequestURI().substring(request.getContextPath().length());
+        boolean api = caminho.startsWith("/api/");
 
         String token = api ? lerBearer(request) : lerCookie(request);
 
         Usuario usuario = autenticacaoService.validar(token);
 
         if (usuario == null) {
+            if ("/".equals(caminho)) {
+                return true;
+            }
             if (api) {
                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             } else {
@@ -35,6 +43,14 @@ public class AutenticacaoInterceptor implements HandlerInterceptor {
                 response.setStatus(HttpServletResponse.SC_FOUND);
             }
 
+            return false;
+        }
+
+        if (!api && usuario.getTipo_usuario() == TipoUsuario.CLIENTE
+                && !CAMINHO_CLIENTE.equals(caminho) && !CAMINHO_SOLICITACAO.equals(caminho)
+                && !(handler instanceof ResourceHttpRequestHandler)) {
+            response.setHeader("Location", request.getContextPath() + CAMINHO_CLIENTE);
+            response.setStatus(HttpServletResponse.SC_SEE_OTHER);
             return false;
         }
 

@@ -15,4 +15,7 @@ public interface EtapaTransporteRepository extends JpaRepository<EtapaTransporte
 
     @EntityGraph(attributePaths = { "caminhao", "carreta", "motorista" })
     List<EtapaTransporte> findByCargaIdInOrderByIdAsc(Collection<Long> idsCarga);
+
+    @EntityGraph(attributePaths = { "carga", "caminhao", "carreta", "motorista" })
+    List<EtapaTransporte> findTop4ByOrderByIdDesc();
 }

@@ -2923,3 +2923,24 @@ html[data-tema="escuro"] .btn.btn-primary:hover {
   font-size: 13px;
   opacity: .6;
 }
+.notificacoes-contagem {
+  margin-left: auto;
+  padding: 2px 6px;
+}
+
+.notificacoes-contagem::before,
+.notificacoes-contagem[hidden] {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .nav-item a:has(.notificacoes-contagem) {
+    position: relative;
+  }
+
+  .notificacoes-contagem {
+    position: absolute;
+    top: -8px;
+    left: 12px;
+  }
+}
