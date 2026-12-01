@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+    <div th:fragment="campos(nome, rotulo, botao, numeros, obrigatorio)">
+        <label class="field-label" th:for="${nome}">
+            <span th:text="${rotulo}"></span><span th:if="${obrigatorio}" class="req"> *</span>
+        </label>
+        <div th:id="|lista-${nome}|">
+            <div class="input-wrap linha-item"
+                th:each="numero, item : ${#lists.isEmpty(numeros) ? {''} : numeros}">
+                <i class="ti ti-file-dots icon-left"></i>
+                <input type="text" maxlength="50" th:name="${nome}" th:id="${item.first ? nome : null}"
+                    th:aria-label="${rotulo}" th:value="${numero}" th:required="${obrigatorio and item.first}">
+                <button th:unless="${item.first}" type="button" class="btn btn-ghost btn-sm"
+                    data-remove-documento aria-label="Remover campo"><i class="ti ti-x"></i></button>
+            </div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm"
+            th:data-add-documento="|lista-${nome}|" th:text="${botao}"></button>
+    </div>
+
+    <script th:fragment="script">
+        document.addEventListener('click', (event) => {
+            const remover = event.target.closest('[data-remove-documento]');
+            if (remover) {
+                const linha = remover.closest('.linha-item');
+                const primeiroCampo = linha.parentElement.querySelector('input');
+                linha.remove();
+                primeiroCampo.focus();
+                return;
+            }
+
+            const adicionar = event.target.closest('[data-add-documento]');
+            if (!adicionar) return;
+
+            const lista = document.getElementById(adicionar.dataset.addDocumento);
+            const linha = lista.querySelector('.linha-item').cloneNode(true);
+            const campo = linha.querySelector('input');
+            campo.value = '';
+            campo.removeAttribute('id');
+            campo.required = false;
+
+            const botao = document.createElement('button');
+            botao.type = 'button';
+            botao.className = 'btn btn-ghost btn-sm';
+            botao.dataset.removeDocumento = '';
+            botao.setAttribute('aria-label', 'Remover campo');
+            botao.innerHTML = '<i class="ti ti-x"></i>';
+            linha.appendChild(botao);
+            lista.appendChild(linha);
+            campo.focus();
+        });
+    </script>
+</body>
+</html>

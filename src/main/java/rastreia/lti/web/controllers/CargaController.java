@@ -3,31 +3,42 @@ package rastreia.lti.web.controllers;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.servlet.http.HttpSession;
+import rastreia.lti.web.interceptor.AutenticacaoInterceptor;
 import rastreia.lti.web.models.Caminhao;
 import rastreia.lti.web.models.Carga;
 import rastreia.lti.web.models.Carreta;
 import rastreia.lti.web.models.EtapaTransporte;
 import rastreia.lti.web.models.Motorista;
+import rastreia.lti.web.models.TipoUsuario;
+import rastreia.lti.web.models.Usuario;
 import rastreia.lti.web.models.enums.Status_motorista;
 import rastreia.lti.web.models.enums.Status_transporte;
 import rastreia.lti.web.models.enums.Status_veiculo;
 import rastreia.lti.web.models.records.CargaRequest;
+import rastreia.lti.web.models.records.EtapaDTO;
 import rastreia.lti.web.models.records.NovaEtapaRequest;
+import rastreia.lti.web.models.records.SolicitacaoCargaRequest;
 import rastreia.lti.web.repository.CaminhaoRepository;
 import rastreia.lti.web.repository.CargaRepository;
 import rastreia.lti.web.repository.CarretasRepository;
@@ -38,6 +49,8 @@ import rastreia.lti.web.service.CargaService;
 
 @Controller
 public class CargaController {
+
+    private static final String TOKEN_SOLICITACAO = "tokenSolicitacaoCarga";
 
     @Autowired
     CarretasRepository carretasRepository;
@@ -87,8 +100,11 @@ public class CargaController {
 
     @GetMapping("/nova-carga")
     public ModelAndView novaCarga() {
+        return formularioCarga().addObject("clientes", clienteRepository.findAll());
+    }
+
+    private ModelAndView formularioCarga() {
         ModelAndView mv = new ModelAndView("cargas/formNewCarga");
-        mv.addObject("clientes", clienteRepository.findAll());
         mv.addObject("caminhoes", caminhaoRepository.findAllAtivoByStatus(Status_veiculo.OCIOSO));
         mv.addObject("carretas", carretasRepository.findAllAtivoByStatus(Status_veiculo.OCIOSO));
         mv.addObject("motoristas", motoristaRepository.findAllAtivoByStatus(Status_motorista.OCIOSO));
@@ -100,6 +116,118 @@ public class CargaController {
         cargaService.cadastrar(request);
         redirect.addFlashAttribute("sucesso", "Carga cadastrada com sucesso");
         return "redirect:/cargas";
+    }
+
+    @GetMapping(AutenticacaoInterceptor.CAMINHO_SOLICITACAO)
+    public ModelAndView formularioSolicitacao(@RequestAttribute Usuario usuarioLogado, HttpSession sessao) {
+        exigirPerfil(usuarioLogado, TipoUsuario.CLIENTE);
+        return formularioSolicitacao(sessao, new SolicitacaoCargaRequest("", "", List.of(), List.of(), List.of()));
+    }
+
+    @PostMapping(AutenticacaoInterceptor.CAMINHO_SOLICITACAO)
+    public ModelAndView solicitarCarga(@RequestAttribute Usuario usuarioLogado, HttpSession sessao,
+            @RequestParam(required = false) String token, SolicitacaoCargaRequest solicitacao,
+            RedirectAttributes redirect) {
+        exigirPerfil(usuarioLogado, TipoUsuario.CLIENTE);
+        validarToken(sessao, token);
+        try {
+            cargaService.solicitar(usuarioLogado, solicitacao);
+        } catch (IllegalArgumentException e) {
+            return formularioSolicitacao(sessao, solicitacao).addObject("erro", e.getMessage());
+        }
+        redirect.addFlashAttribute("sucesso", "Solicitação de carga enviada.");
+        return new ModelAndView("redirect:" + AutenticacaoInterceptor.CAMINHO_CLIENTE);
+    }
+
+    @GetMapping("/notificacoes")
+    public ModelAndView notificacoes(@RequestAttribute Usuario usuarioLogado,
+            @RequestParam(defaultValue = "1") int pagina) {
+        exigirPerfil(usuarioLogado, TipoUsuario.ADMIN);
+        int numeroPagina = Math.max(1, pagina);
+        Page<Carga> pendentes = cargaRepository.findByStatusOrderByIdDesc(Status_transporte.ABERTO,
+                PageRequest.of(numeroPagina - 1, 10));
+        int ultimaPagina = Math.max(1, pendentes.getTotalPages());
+        if (numeroPagina > ultimaPagina) {
+            return new ModelAndView("redirect:/notificacoes?pagina=" + ultimaPagina);
+        }
+        return new ModelAndView("cargas/notificacoes")
+                .addObject("paginaAtiva", "notificacoes")
+                .addObject("pendentes", pendentes)
+                .addObject("numeroPagina", numeroPagina);
+    }
+
+    @GetMapping("/notificacoes/contagem")
+    @ResponseBody
+    public long contarNotificacoes(@RequestAttribute Usuario usuarioLogado) {
+        exigirPerfil(usuarioLogado, TipoUsuario.ADMIN);
+        return cargaRepository.countByStatus(Status_transporte.ABERTO);
+    }
+
+    @GetMapping("/notificacoes/cargas/{id}")
+    public ModelAndView abrirSolicitacao(@RequestAttribute Usuario usuarioLogado, @PathVariable Long id,
+            HttpSession sessao, RedirectAttributes redirect) {
+        exigirPerfil(usuarioLogado, TipoUsuario.ADMIN);
+        Carga carga = cargaRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Solicitação não encontrada."));
+        if (carga.getStatus() != Status_transporte.ABERTO) {
+            redirect.addFlashAttribute("erro", "Esta solicitação já foi processada.");
+            return new ModelAndView("redirect:/notificacoes");
+        }
+        return formularioCarga().addObject("solicitacao", carga)
+                .addObject("paginaAtiva", "notificacoes")
+                .addObject("token", tokenSolicitacao(sessao));
+    }
+
+    @PostMapping("/notificacoes/cargas/{id}")
+    public String finalizarSolicitacao(@RequestAttribute Usuario usuarioLogado, @PathVariable Long id,
+            HttpSession sessao, @RequestParam(required = false) String token,
+            @RequestParam(required = false) String idLti, @RequestParam(required = false) Double pesoTotal,
+            @RequestParam(required = false) List<String> numerosNfe, EtapaDTO etapa, RedirectAttributes redirect) {
+        exigirPerfil(usuarioLogado, TipoUsuario.ADMIN);
+        validarToken(sessao, token);
+        try {
+            cargaService.finalizarSolicitacao(id, etapa, idLti, pesoTotal, numerosNfe);
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("erro", e.getMessage());
+            redirect.addFlashAttribute("idLtiInformado", idLti);
+            redirect.addFlashAttribute("pesoInformado", pesoTotal);
+            redirect.addFlashAttribute("etapaInformada", etapa);
+            redirect.addFlashAttribute("notasInformadas", numerosNfe);
+            return "redirect:/notificacoes/cargas/" + id;
+        } catch (IllegalStateException | EntityNotFoundException e) {
+            redirect.addFlashAttribute("erro", e.getMessage());
+            return "redirect:/notificacoes";
+        }
+        redirect.addFlashAttribute("sucesso", "Solicitação finalizada. A carga está em andamento.");
+        return "redirect:/notificacoes";
+    }
+
+    private ModelAndView formularioSolicitacao(HttpSession sessao, SolicitacaoCargaRequest solicitacao) {
+        return new ModelAndView("cargas/solicitar")
+                .addObject("paginaAtiva", "minhas-cargas")
+                .addObject("solicitacao", solicitacao)
+                .addObject("token", tokenSolicitacao(sessao));
+    }
+
+    private String tokenSolicitacao(HttpSession sessao) {
+        String token = (String) sessao.getAttribute(TOKEN_SOLICITACAO);
+        if (token == null) {
+            token = UUID.randomUUID().toString();
+            sessao.setAttribute(TOKEN_SOLICITACAO, token);
+        }
+        return token;
+    }
+
+    private void validarToken(HttpSession sessao, String token) {
+        if (token == null || !token.equals(sessao.getAttribute(TOKEN_SOLICITACAO))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+    }
+
+    private void exigirPerfil(Usuario usuario, TipoUsuario perfil) {
+        if (usuario.getTipo_usuario() != perfil) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
     }
 
     @GetMapping("/cargas/{id}/nova-etapa")

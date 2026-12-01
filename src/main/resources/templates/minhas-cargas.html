@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout(~{::content})}">
+<body>
+    <th:block th:fragment="content">
+        <header class="topbar">
+            <div class="topbar-left">
+                <div class="page-title">Minhas cargas</div>
+            </div>
+            <div class="topbar-right">
+                <a class="btn btn-primary" th:href="@{/minhas-cargas/solicitar}">
+                    <i class="ti ti-plus"></i> Solicitar carga
+                </a>
+            </div>
+        </header>
+
+        <main class="content">
+            <div th:replace="~{fragments/carga-detalhes :: indicadores}"></div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><i class="ti ti-list"></i> Lista de cargas</div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID LTI</th>
+                                <th>Origem</th>
+                                <th>Localidade atual</th>
+                                <th>Destino</th>
+                                <th>Status</th>
+                                <th>Detalhes</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:if="${paginaCargas.isEmpty()}">
+                                <td colspan="6">Nenhuma carga vinculada ao seu cliente.</td>
+                            </tr>
+                            <tr th:each="carga : ${paginaCargas.content}">
+                                <td class="td-mono" th:text="${carga.id_lti} ?: ${carga.id}"></td>
+                                <td th:text="${carga.origem} ?: '—'"></td>
+                                <td th:text="${carga.localidade} ?: '—'"></td>
+                                <td th:text="${carga.destino_final} ?: '—'"></td>
+                                <td><span th:replace="~{fragments/carga-resumo :: status(${carga.status})}"></span></td>
+                                <td>
+                                    <div class="row-actions">
+                                        <button class="row-btn view" type="button" title="Ver detalhes"
+                                            th:aria-label="|Ver detalhes da carga ${carga.id_lti ?: carga.id}|"
+                                            th:data-modal-id="'modal-carga-' + ${carga.id}"
+                                            onclick="openModal(this.dataset.modalId)"><i class="ti ti-eye"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pagination" th:if="${paginaCargas.totalPages > 1}">
+                    <span class="pagination-info" th:text="|Página ${numeroPagina} de ${paginaCargas.totalPages}|"></span>
+                    <nav class="pagination-btns" aria-label="Páginas de cargas">
+                        <a class="page-btn" aria-label="Página anterior" th:if="${paginaCargas.hasPrevious()}"
+                            th:href="@{/minhas-cargas(pagina=${numeroPagina - 1})}"><i class="ti ti-chevron-left"></i></a>
+                        <a class="page-btn" aria-label="Próxima página" th:if="${paginaCargas.hasNext()}"
+                            th:href="@{/minhas-cargas(pagina=${numeroPagina + 1})}"><i class="ti ti-chevron-right"></i></a>
+                    </nav>
+                </div>
+            </div>
+        </main>
+
+        <th:block th:each="carga : ${paginaCargas.content}">
+            <div th:replace="~{fragments/carga-detalhes :: modal(${carga}, ${etapasPorCarga[carga.id] ?: {}})}"></div>
+        </th:block>
+    </th:block>
+</body>
+</html>

@@ -1,17 +1,26 @@
 package rastreia.lti.web.controllers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.servlet.view.InternalResourceViewResolver;
 
 import jakarta.servlet.http.Cookie;
 import rastreia.lti.web.interceptor.AutenticacaoInterceptor;
+import rastreia.lti.web.repository.CargaRepository;
+import rastreia.lti.web.repository.EtapaTransporteRepository;
+import rastreia.lti.web.repository.MotoristaRepository;
 import rastreia.lti.web.service.AutenticacaoService;
 import rastreia.lti.web.service.LimitadorDeRequisicoes;
 
@@ -20,8 +29,19 @@ class NavegacaoELoginTests {
     // Confirma que as rotas de leitura encaminham para as páginas esperadas.
     @Test
     void abreTelasDeNavegacao() throws Exception {
-        var mvc = MockMvcBuilders.standaloneSetup(new GeralController(null, null),
-                new CargaController(), new EtapasController())
+        var cargas = mock(CargaRepository.class);
+        var etapas = mock(EtapaTransporteRepository.class);
+        var motoristas = mock(MotoristaRepository.class);
+        when(cargas.findAll(any(Pageable.class))).thenAnswer(invocacao -> Page.empty(invocacao.getArgument(0)));
+        when(motoristas.findAllByAtivo(eq(true), any(Pageable.class))).thenReturn(Page.empty());
+
+        var cargaController = new CargaController();
+        cargaController.cargaRepository = cargas;
+        var etapasController = new EtapasController();
+        etapasController.cargaRepository = cargas;
+        etapasController.etapaTransporteRepository = etapas;
+        var mvc = MockMvcBuilders.standaloneSetup(new GeralController(null, null, cargas, etapas, motoristas),
+                cargaController, etapasController)
                 .setViewResolvers(new InternalResourceViewResolver("/templates/", ".html"))
                 .build();
 
@@ -36,7 +56,7 @@ class NavegacaoELoginTests {
     void entraESaiPelaWeb() throws Exception {
         var autenticacao = new AutenticacaoSimulada();
         var mvc = MockMvcBuilders.standaloneSetup(
-                new GeralController(autenticacao, new LimitadorDeRequisicoes())).build();
+                new GeralController(autenticacao, new LimitadorDeRequisicoes(), null, null, null)).build();
         String nomeCookie = AutenticacaoInterceptor.NOME_COOKIE;
 
         mvc.perform(post("/login").param("usuario", "teste@example.test").param("password", "Teste123"))

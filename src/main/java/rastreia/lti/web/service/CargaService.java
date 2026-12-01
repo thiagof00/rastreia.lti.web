@@ -1,7 +1,9 @@
 package rastreia.lti.web.service;
 
-import jakarta.persistence.EntityExistsException;
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -9,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import rastreia.lti.web.models.records.CargaRequest;
 import rastreia.lti.web.models.records.EtapaDTO;
 import rastreia.lti.web.models.records.NovaEtapaRequest;
+import rastreia.lti.web.models.records.SolicitacaoCargaRequest;
 import rastreia.lti.web.models.*;
 import rastreia.lti.web.models.enums.Status_motorista;
 import rastreia.lti.web.models.enums.Status_transporte;
@@ -34,6 +37,9 @@ public class CargaService {
     private final CarretasRepository carretaRepository;
     private final MotoristaRepository motoristaRepository;
     private final EtapaTransporteRepository etapaTransporteRepository;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     public CargaService(CargaRepository cargaRepository, ClienteRepository clienteRepository,
             CaminhaoRepository caminhaoRepository, CarretasRepository carretaRepository,
@@ -167,6 +173,100 @@ public class CargaService {
         return cargaRepository.save(carga);
     }
 
+    @Transactional
+    public void solicitar(Usuario usuario, SolicitacaoCargaRequest req) {
+        String origem = campo(req.origem(), "Origem", 20, true);
+        String destino = campo(req.destinoFinal(), "Destino", 20, true);
+        List<String> invoices = validarDocumentos(req.numerosInvoice(), "Invoice", true);
+        List<String> pedidos = validarDocumentos(req.numerosPo(), "PO", true);
+        List<String> notas = validarDocumentos(req.numerosNfe(), "Nota fiscal", false);
+
+        Cliente cliente = usuario.getCliente();
+        if (cliente == null) {
+            cliente = clienteRepository.findByUsuarioId(usuario.getId())
+                    .orElseThrow(() -> new IllegalArgumentException("Seu usuário ainda não está vinculado a um cliente."));
+        }
+
+        Carga carga = new Carga();
+        carga.setCliente(cliente);
+        carga.setOrigem(origem);
+        carga.setDestino_final(destino);
+        carga.setLocalidade(origem);
+        carga.setStatus(Status_transporte.ABERTO);
+        invoices.forEach(numero -> carga.getInvoices().add(new Invoice(numero)));
+        pedidos.forEach(numero -> carga.getPos().add(new Po(numero)));
+        notas.forEach(numero -> carga.getNotas().add(new Nfe(numero)));
+        cargaRepository.save(carga);
+    }
+
+    @Transactional
+    public void finalizarSolicitacao(Long id, EtapaDTO etapa, String idLti, Double pesoTotal,
+            List<String> numerosNfe) {
+        Carga carga = cargaRepository.buscarParaFinalizar(id)
+                .orElseThrow(() -> new EntityNotFoundException("Solicitação não encontrada."));
+        if (carga.getStatus() != Status_transporte.ABERTO) {
+            throw new IllegalStateException("Esta solicitação já foi processada.");
+        }
+        if (etapa.idCaminhao() == null || etapa.idMotorista() == null) {
+            throw new IllegalArgumentException("Selecione o caminhão e o motorista.");
+        }
+        if (pesoTotal != null && (!Double.isFinite(pesoTotal) || pesoTotal < 0)) {
+            throw new IllegalArgumentException("Informe um peso válido.");
+        }
+        String identificador = campo(idLti, "ID LTI", 20, false);
+        List<String> notasNovas = validarDocumentos(numerosNfe, "Nota fiscal", false);
+
+        Caminhao caminhao = entityManager.find(Caminhao.class, etapa.idCaminhao(), LockModeType.PESSIMISTIC_WRITE);
+        Carreta carreta = etapa.idCarreta() == null ? null
+                : entityManager.find(Carreta.class, etapa.idCarreta(), LockModeType.PESSIMISTIC_WRITE);
+        Motorista motorista = entityManager.find(Motorista.class, etapa.idMotorista(), LockModeType.PESSIMISTIC_WRITE);
+        if (caminhao == null || !Boolean.TRUE.equals(caminhao.getAtivo())
+                || caminhao.getStatus() != Status_veiculo.OCIOSO) {
+            throw new IllegalArgumentException("O caminhão selecionado está indisponível.");
+        }
+        if (etapa.idCarreta() != null && (carreta == null || !Boolean.TRUE.equals(carreta.getAtivo())
+                || carreta.getStatus() != Status_veiculo.OCIOSO)) {
+            throw new IllegalArgumentException("A carreta selecionada está indisponível.");
+        }
+        if (motorista == null || !Boolean.TRUE.equals(motorista.getAtivo())
+                || motorista.getStatus() != Status_motorista.OCIOSO) {
+            throw new IllegalArgumentException("O motorista selecionado está indisponível.");
+        }
+
+        EtapaTransporte inicial = montarEtapa(caminhao, carreta, motorista, etapa.observacoes(), carga.getOrigem());
+        inicial.setProx_parada(carga.getDestino_final());
+        carga.addEtapa(inicial);
+        List<String> notasVinculadas = carga.getNotas().stream().map(Nfe::getNumero).toList();
+        notasNovas.stream().filter(numero -> !notasVinculadas.contains(numero))
+                .forEach(numero -> carga.getNotas().add(new Nfe(numero)));
+        carga.setId_lti(identificador);
+        carga.setPeso_total(pesoTotal);
+        carga.setStatus(Status_transporte.EM_ANDAMENTO);
+    }
+
+    private List<String> validarDocumentos(List<String> valores, String nome, boolean obrigatorio) {
+        List<String> numeros = limpar(valores);
+        if (obrigatorio && numeros.isEmpty()) {
+            throw new IllegalArgumentException("Informe ao menos um número para " + nome + ".");
+        }
+        numeros.forEach(numero -> campo(numero, nome, 50, true));
+        return numeros;
+    }
+
+    private String campo(String valor, String nome, int maximo, boolean obrigatorio) {
+        String texto = valor == null ? "" : valor.strip();
+        if (texto.isEmpty()) {
+            if (obrigatorio) {
+                throw new IllegalArgumentException("Informe " + nome + ".");
+            }
+            return null;
+        }
+        if (texto.length() > maximo) {
+            throw new IllegalArgumentException(nome + " deve ter até " + maximo + " caracteres.");
+        }
+        return texto;
+    }
+
     @Transactional(readOnly = true)
     public Page<Carga> listarPorCliente(Long idCliente, Pageable pageable) {
         return cargaRepository.findAllCargasByClienteId(idCliente, pageable);
@@ -179,30 +279,28 @@ public class CargaService {
     }
 
     private EtapaTransporte montarEtapa(EtapaDTO e, String localidade) {
+        Caminhao caminhao = caminhaoRepository.findById(e.idCaminhao())
+                .orElseThrow(() -> new EntityNotFoundException("Caminhão não encontrado: " + e.idCaminhao()));
+        Motorista motorista = motoristaRepository.findById(e.idMotorista())
+                .orElseThrow(() -> new EntityNotFoundException("Motorista não encontrado: " + e.idMotorista()));
+        Carreta carreta = e.idCarreta() == null ? null : carretaRepository.findById(e.idCarreta())
+                .orElseThrow(() -> new EntityNotFoundException("Carreta não encontrada: " + e.idCarreta()));
+        return montarEtapa(caminhao, carreta, motorista, e.observacoes(), localidade);
+    }
+
+    private EtapaTransporte montarEtapa(Caminhao caminhao, Carreta carreta, Motorista motorista,
+            String observacoes, String localidade) {
         EtapaTransporte etapa = new EtapaTransporte();
-        etapa.setCaminhao(caminhaoRepository.findById(e.idCaminhao())
-                .orElseThrow(() -> new EntityNotFoundException("Caminhão não encontrado: " + e.idCaminhao())));
-        etapa.setMotorista(motoristaRepository.findById(e.idMotorista())
-                .orElseThrow(() -> new EntityNotFoundException("Motorista não encontrado: " + e.idMotorista())));
-        if (e.idCarreta() != null) {
-            etapa.setCarreta(carretaRepository.findById(e.idCarreta())
-                    .orElseThrow(() -> new EntityNotFoundException("Carreta não encontrada: " + e.idCarreta())));
-        }
-        etapa.setObservacoes(e.observacoes());
+        etapa.setCaminhao(caminhao);
+        etapa.setCarreta(carreta);
+        etapa.setMotorista(motorista);
+        etapa.setObservacoes(observacoes);
         etapa.setUltima_localidade(localidade);
-
-        Caminhao caminhaoSetado = caminhaoRepository.findById(e.idCaminhao())
-                .orElseThrow(() -> new EntityExistsException("Não foi possivel alterar o status do caminhão"));
-        caminhaoSetado.setStatus(Status_veiculo.EM_VIAGEM);
-
-        Carreta carretaSetada = carretaRepository.findById(e.idCarreta())
-                .orElseThrow(() -> new EntityExistsException("Não foi possivel alterar o status da carreta"));
-        carretaSetada.setStatus(Status_veiculo.EM_VIAGEM);
-
-        Motorista motoristaSetado = motoristaRepository.findById(e.idMotorista())
-                .orElseThrow(() -> new EntityExistsException("Não foi possivel alterar o status do motorista"));
-        motoristaSetado.setStatus(Status_motorista.EM_VIAGEM);
-
+        caminhao.setStatus(Status_veiculo.EM_VIAGEM);
+        if (carreta != null) {
+            carreta.setStatus(Status_veiculo.EM_VIAGEM);
+        }
+        motorista.setStatus(Status_motorista.EM_VIAGEM);
         return etapa;
     }
 
