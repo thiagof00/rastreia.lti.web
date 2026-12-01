@@ -5,26 +5,13 @@
     const erro = document.getElementById('transporte-erro');
     const gerar = form.querySelector('[type="submit"]');
     const campos = form.elements;
-    const resultados = new Map();
-    const tabelas = {
-        invoices: 'transporte',
-        documentacao: 'transporte',
-        combinacoes: 'direta',
-        peso: 'periodo',
-        pendencias: 'periodo',
-        sessoes: 'direta',
-        bloqueios: 'direta',
-        timeline: 'transporte',
-        produtividade: 'periodo',
-        utilizacao: 'periodo',
-        status: 'periodo',
-        ocupacao: 'direta'
-    };
-    const selecoes = {
-        motorista: { campo: campos.motoristaId, lista: '/motoristas', consulta: '/etapas-motorista' },
-        caminhao: { campo: campos.caminhaoId, lista: '/caminhoes', consulta: '/etapas-caminhao' },
-        carreta: { campo: campos.carretaId, lista: '/carretas', consulta: '/etapas-carreta' }
-    };
+    const porTransporte = new Set(['timeline', 'documentacao']);
+    const coresStatus = new Map([
+        ['aberto', 'blue'],
+        ['em_andamento', 'amber'],
+        ['entregue', 'green'],
+        ['cancelado', 'red']
+    ]);
     let cartaoAtual;
     let gerando = false;
     let clientesCarregados = false;
@@ -37,57 +24,28 @@
             campos.periodo.dispatchEvent(new Event('change'));
         }
         cartaoAtual = cartao;
-        const porCliente = cartao.dataset.transporte === 'cliente';
         const tipo = cartao.dataset.transporte;
-        const tabela = tabelas[tipo];
-        const porEtapas = ['etapas', 'pedidos', 'nfe'].includes(tipo) || tabela === 'transporte';
-        const consultaDireta = tabela === 'direta';
-        const selecao = selecoes[tipo];
-        for (const [chave, { campo }] of Object.entries(selecoes)) {
-            const visivel = chave === tipo;
-            campo.closest('label').hidden = !visivel;
-            campo.disabled = !visivel;
-            campo.required = visivel;
+        const porCliente = tipo === 'cliente';
+        const exigeTransporte = porTransporte.has(tipo);
+        campos.periodo.querySelector('[value="mes"]').hidden = !porCliente;
+        for (const nome of ['cliente', 'status', 'origem', 'destino']) {
+            campos[nome].closest('label').hidden = !porCliente;
+            campos[nome].disabled = !porCliente;
         }
-        campos.periodo.querySelector('[value="mes"]').hidden = Boolean(selecao) || tabela === 'periodo';
-        for (const nome of ['status', 'origem', 'destino']) {
-            campos[nome].closest('label').hidden = Boolean(selecao || tabela);
-        }
-        form.querySelector('[data-explicacao-periodo]').textContent = selecao || ['produtividade', 'utilizacao'].includes(tipo)
+        const explicacaoPeriodo = form.querySelector('[data-explicacao-periodo]');
+        explicacaoPeriodo.textContent = ['produtividade', 'utilizacao'].includes(tipo)
             ? 'O período considera a data de criação da etapa.'
             : 'O período considera a data de criação do transporte.';
-        form.querySelector('.fields-grid').hidden = porEtapas || consultaDireta;
-        form.querySelector('[data-explicacao-periodo]').hidden = porEtapas || consultaDireta;
-        campos.transporteId.closest('label').hidden = !porEtapas;
-        campos.transporteId.disabled = !porEtapas;
-        campos.transporteId.required = porEtapas;
-        gerar.textContent = porEtapas || selecao || tabela ? 'Consultar' : 'Gerar relatório';
-        campos.cliente.disabled = !porCliente;
-        campos.cliente.closest('label').hidden = !porCliente;
-        gerar.disabled = (porCliente && !clientesCarregados) || (selecao && !selecao.campo.dataset.carregado);
+        form.querySelector('.fields-grid').hidden = exigeTransporte;
+        explicacaoPeriodo.hidden = exigeTransporte;
+        campos.transporteId.closest('label').hidden = !exigeTransporte;
+        campos.transporteId.disabled = !exigeTransporte;
+        campos.transporteId.required = exigeTransporte;
+        gerar.textContent = porCliente ? 'Gerar relatório' : 'Consultar';
+        gerar.disabled = porCliente && !clientesCarregados;
         filtros.querySelector('h2').textContent = cartao.querySelector('h3').textContent;
         erro.textContent = '';
-        if (consultaDireta) {
-            form.requestSubmit();
-            return;
-        }
         filtros.showModal();
-        if (selecao && !selecao.campo.dataset.carregado) {
-            try {
-                const resposta = await fetch(form.action + selecao.lista);
-                if (!resposta.ok) throw new Error();
-                const opcoes = await resposta.json();
-                selecao.campo.options.length = 1;
-                for (const opcao of opcoes) {
-                    selecao.campo.add(new Option(opcao.nome, opcao.id));
-                }
-                selecao.campo.dataset.carregado = 'true';
-                if (cartaoAtual === cartao && !gerando) gerar.disabled = false;
-            } catch {
-                if (cartaoAtual === cartao) erro.textContent = 'Não foi possível carregar as opções.';
-            }
-            return;
-        }
         if (!porCliente || clientesCarregados || carregandoClientes) return;
         carregandoClientes = true;
         try {
@@ -128,12 +86,8 @@
         erro.textContent = '';
         const dados = new FormData(form);
         const tipo = cartaoAtual.dataset.transporte;
-        const tabela = tabelas[tipo];
-        const consultaDireta = tabela === 'direta';
-        const porPedidos = tipo === 'pedidos';
-        const porNfe = tipo === 'nfe';
-        const porEtapas = tipo === 'etapas' || porPedidos || porNfe || tabela === 'transporte';
-        const selecao = selecoes[cartaoAtual.dataset.transporte];
+        const porCliente = tipo === 'cliente';
+        const exigeTransporte = porTransporte.has(tipo);
         const dataBr = valor => valor.split('-').reverse().join('/');
         if (dados.get('periodo') === 'intervalo' && dados.get('fim') < dados.get('inicio')) {
             erro.textContent = 'A data final deve ser igual ou posterior à inicial.';
@@ -144,91 +98,60 @@
             mes: dados.get('mes') ? dataBr(dados.get('mes')) : '',
             intervalo: dados.get('inicio') ? dataBr(dados.get('inicio')) + ' a ' + dataBr(dados.get('fim')) : ''
         }[dados.get('periodo')];
-        const resumo = porEtapas ? 'Transporte #' + dados.get('transporteId')
-            : tabela ? (tabela === 'periodo' ? periodo : '') : selecao
-            ? selecao.campo.selectedOptions[0].text + ' · ' + periodo : [
-            dados.has('cliente') ? campos.cliente.selectedOptions[0].text : '',
-            periodo,
-            'Status: ' + campos.status.selectedOptions[0].text,
-            'Origem: ' + (campos.origem.value.trim() || 'Todas'),
-            'Destino: ' + (campos.destino.value.trim() || 'Todos')
-        ].filter(Boolean).join(' · ');
+        const resumo = exigeTransporte ? 'Transporte #' + dados.get('transporteId')
+            : porCliente ? [
+                campos.cliente.selectedOptions[0].text,
+                periodo,
+                'Status: ' + campos.status.selectedOptions[0].text,
+                'Origem: ' + (campos.origem.value.trim() || 'Todas'),
+                'Destino: ' + (campos.destino.value.trim() || 'Todos')
+            ].join(' · ') : periodo;
 
         gerando = true;
         gerar.disabled = true;
         const mensagemCartao = cartaoAtual.querySelector('[data-transporte-total]');
-        if (consultaDireta) mensagemCartao.textContent = 'Consultando…';
         try {
-            let url = porEtapas
-                ? form.action + '/' + tipo + '?' + new URLSearchParams({ transporteId: dados.get('transporteId') })
-                : form.action + '?' + new URLSearchParams(dados);
-            if (selecao) {
-                const parametros = new URLSearchParams({ [selecao.campo.name]: dados.get(selecao.campo.name) });
-                if (dados.get('periodo') === 'intervalo') {
+            const parametros = new URLSearchParams();
+            let endereco = form.action;
+            if (porCliente) {
+                for (const [nome, valor] of dados) parametros.set(nome, valor);
+            } else {
+                endereco += '/tabelas/' + tipo;
+                if (exigeTransporte) {
+                    parametros.set('transporteId', dados.get('transporteId'));
+                } else if (dados.get('periodo') === 'intervalo') {
                     parametros.set('inicio', dados.get('inicio'));
                     parametros.set('fim', dados.get('fim'));
                 }
-                url = form.action + selecao.consulta + '?' + parametros;
             }
-            if (tabela) {
-                const parametros = new URLSearchParams();
-                if (tabela === 'transporte') parametros.set('transporteId', dados.get('transporteId'));
-                if (tabela === 'periodo' && dados.get('periodo') === 'intervalo') {
-                    parametros.set('inicio', dados.get('inicio'));
-                    parametros.set('fim', dados.get('fim'));
-                }
-                url = form.action + '/tabelas/' + tipo + '?' + parametros;
-            }
-            const resposta = await fetch(url);
+            const resposta = await fetch(endereco + '?' + parametros);
             if (resposta.status === 403) {
-                (consultaDireta ? mensagemCartao : erro).textContent = 'Seu perfil não tem permissão para esta consulta.';
+                erro.textContent = 'Seu perfil não tem permissão para esta consulta.';
                 return;
             }
-            if (porEtapas && resposta.status === 404) {
+            if (exigeTransporte && resposta.status === 404) {
                 erro.textContent = 'Transporte não encontrado. Confira o ID informado.';
                 return;
             }
             if (!resposta.ok) throw new Error();
             const payload = await resposta.json();
-            const transportes = tabela ? payload.linhas : payload;
-            const total = tabela
-                ? (transportes.length ? transportes.length + ' registro(s) encontrado(s)' : 'Nenhum registro encontrado')
-                : porNfe
-                ? (transportes.length ? transportes.length + ' NF-e vinculada(s)' : 'Nenhuma NF-e vinculada')
-                : porPedidos
-                ? (transportes.length ? transportes.length + ' pedido(s) encontrado(s)' : 'Nenhum pedido vinculado')
-                : porEtapas || selecao
-                ? (transportes.length ? transportes.length + ' etapa(s) encontrada(s)' : 'Nenhuma etapa encontrada')
-                : (transportes.length ? transportes.length + ' transporte(s) encontrado(s)' : 'Nenhum transporte encontrado');
-            resultados.set(cartaoAtual, { transportes, resumo, total, colunas: tabela ? payload.colunas : null });
+            const transportes = porCliente ? payload : payload.linhas;
+            const unidade = porCliente ? 'transporte(s)' : 'registro(s)';
+            const total = transportes.length ? transportes.length + ' ' + unidade : 'Nenhum resultado encontrado';
             mensagemCartao.textContent = total;
-            cartaoAtual.querySelector('[data-transporte-ver]').disabled = false;
-            if (!consultaDireta) filtros.close();
-            if (consultaDireta || ['timeline', 'produtividade', 'utilizacao', 'status'].includes(tipo)) {
-                abrirPrevia(cartaoAtual);
-            }
+            filtros.close();
+            abrirPrevia(cartaoAtual, transportes, resumo, total, porCliente ? null : payload.colunas);
         } catch {
-            (consultaDireta ? mensagemCartao : erro).textContent =
-                'Não foi possível concluir a consulta. Tente novamente.';
+            erro.textContent = 'Não foi possível concluir a consulta. Tente novamente.';
         } finally {
             gerando = false;
             gerar.disabled = false;
         }
     });
 
-    function abrirPrevia(cartao) {
-        const { transportes, resumo, total, colunas } = resultados.get(cartao);
-        const porEtapas = cartao.dataset.transporte === 'etapas';
-        const porPedidos = cartao.dataset.transporte === 'pedidos';
-        const porNfe = cartao.dataset.transporte === 'nfe';
+    function abrirPrevia(cartao, transportes, resumo, total, colunas) {
         const tipo = cartao.dataset.transporte;
-        const selecao = selecoes[tipo];
-        previa.querySelector('[data-colunas-motorista]').hidden = !selecao;
-        previa.querySelector('[data-colunas-transportes]').hidden =
-            porEtapas || porPedidos || porNfe || Boolean(selecao || colunas);
-        previa.querySelector('[data-colunas-etapas]').hidden = !porEtapas;
-        previa.querySelector('[data-colunas-pedidos]').hidden = !porPedidos;
-        previa.querySelector('[data-colunas-nfe]').hidden = !porNfe;
+        previa.querySelector('[data-colunas-transportes]').hidden = Boolean(colunas);
         const cabecalho = previa.querySelector('[data-colunas-tabela]');
         cabecalho.hidden = !colunas;
         cabecalho.replaceChildren();
@@ -241,23 +164,22 @@
         const linhas = document.getElementById('transporte-linhas');
         linhas.replaceChildren();
         for (const transporte of transportes) {
-            const status = [...campos.status.options].find(opcao => opcao.value === transporte.status);
             const linha = linhas.insertRow();
-            const valores = colunas ? transporte : porNfe
-                ? [transporte.id, transporte.numero, transporte.serie]
-                : porPedidos
-                ? [transporte.id, transporte.numero, transporte.serie,
-                    transporte.dataEmissao?.split('-').reverse().join('/')]
-                : selecao
-                ? [transporte.id, transporte.transporteId, transporte.observacoes, transporte.criadoEm,
-                    status?.text ?? transporte.status]
-                : porEtapas
-                ? [transporte.id, transporte.observacoes, transporte.criadoEm, transporte.atualizadoEm]
+            const valores = colunas ? transporte
                 : [transporte.id, transporte.lti, transporte.cliente, transporte.criadoEm,
-                    transporte.origem, transporte.destino, transporte.peso, status?.text ?? transporte.status];
-            for (const valor of valores) {
-                linha.insertCell().textContent = valor ?? '—';
-            }
+                    transporte.origem, transporte.destino, transporte.peso, transporte.status];
+            valores.forEach((valor, indice) => {
+                const celula = linha.insertCell();
+                const colunaStatus = (tipo === 'status' && indice === 0) || (!colunas && indice === 7);
+                if (colunaStatus) {
+                    const status = document.createElement('span');
+                    status.className = 'badge badge-' + (coresStatus.get(valor) ?? 'gray');
+                    status.textContent = nomeStatus(valor) ?? '—';
+                    celula.append(status);
+                } else {
+                    celula.textContent = valor ?? '—';
+                }
+            });
         }
         document.getElementById('transporte-quantidade').textContent = total;
         renderizarVisualizacao(tipo, transportes);
@@ -265,6 +187,10 @@
         document.getElementById('transporte-aviso-impressao').textContent = '';
         previa.querySelector('h2').textContent = cartao.querySelector('h3').textContent;
         previa.showModal();
+    }
+
+    function nomeStatus(status) {
+        return [...campos.status.options].find(opcao => opcao.value === status)?.text ?? status;
     }
 
     function renderizarVisualizacao(tipo, registros) {
@@ -299,21 +225,20 @@
 
         const numero = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
         if (tipo === 'status') {
-            const cores = ['#526fe5', '#087f72', '#b65416', '#a63878'];
             const total = registros.reduce((soma, [, quantidade]) => soma + Number(quantidade), 0);
             if (total === 0) return;
             const legenda = document.createElement('ul');
             legenda.className = 'transporte-legenda';
             const setores = [];
             let inicio = 0;
-            registros.forEach(([status, quantidade], indice) => {
+            registros.forEach(([status, quantidade]) => {
                 const percentual = Number(quantidade) / total * 100;
-                const cor = cores[indice % cores.length];
+                const cor = 'var(--' + (coresStatus.get(status) ?? 'gray') + '-600)';
                 setores.push(cor + ' ' + inicio + '% ' + (inicio + percentual) + '%');
                 inicio += percentual;
                 const item = document.createElement('li');
                 item.style.borderInlineStartColor = cor;
-                const nome = [...campos.status.options].find(opcao => opcao.value === status)?.text ?? status;
+                const nome = nomeStatus(status);
                 item.textContent = nome + ' · ' + numero.format(quantidade) + ' (' + numero.format(percentual) + '%)';
                 legenda.append(item);
             });
@@ -459,7 +384,6 @@
 
     for (const cartao of document.querySelectorAll('[data-transporte]')) {
         cartao.querySelector('[data-transporte-gerar]').addEventListener('click', () => abrirFiltros(cartao));
-        cartao.querySelector('[data-transporte-ver]').addEventListener('click', () => abrirPrevia(cartao));
     }
     document.getElementById('transporte-imprimir').addEventListener('click', () => {
         const janela = window.open('', '_blank');

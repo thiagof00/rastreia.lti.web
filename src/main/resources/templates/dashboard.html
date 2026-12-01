@@ -159,12 +159,7 @@
                                     <tr th:each="motorista : ${motoristas}">
                                         <td th:text="|${motorista.nome} ${motorista.sobrenome ?: ''}|"></td>
                                         <td class="td-mono" th:text="${motorista.cpf} ?: '—'"></td>
-                                        <td th:switch="${motorista.status?.name()}">
-                                            <span th:case="'OCIOSO'" class="badge badge-green">Ocioso</span>
-                                            <span th:case="'OCUPADO'" class="badge badge-gray">Ocupado</span>
-                                            <span th:case="'EM_VIAGEM'" class="badge badge-amber">Em viagem</span>
-                                            <span th:case="*" class="badge badge-gray">—</span>
-                                        </td>
+                                        <td><span th:replace="~{fragments/status-frota :: status(${motorista.status})}"></span></td>
                                     </tr>
                                 </tbody>
                             </table>

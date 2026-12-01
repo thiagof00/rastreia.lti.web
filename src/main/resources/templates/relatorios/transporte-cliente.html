@@ -8,15 +8,6 @@
                 <input type="text" name="transporteId" inputmode="numeric" pattern="[1-9][0-9]*" maxlength="19" disabled>
             </label>
             <div class="fields-grid">
-                <label class="field" hidden>Motorista
-                    <select name="motoristaId" disabled><option value="">Selecione um motorista</option></select>
-                </label>
-                <label class="field" hidden>Caminhão
-                    <select name="caminhaoId" disabled><option value="">Selecione um caminhão</option></select>
-                </label>
-                <label class="field" hidden>Carreta
-                    <select name="carretaId" disabled><option value="">Selecione uma carreta</option></select>
-                </label>
                 <label class="field">Cliente
                     <select name="cliente"><option value="">Todos os clientes</option></select>
                 </label>
@@ -65,14 +56,6 @@
                 <thead><tr data-colunas-transportes>
                     <th>ID</th><th>Código LTI</th><th>Cliente</th><th>Criado em</th>
                     <th>Origem</th><th>Destino</th><th>Peso total</th><th>Status</th>
-                </tr><tr data-colunas-etapas hidden>
-                    <th>ID da etapa</th><th>Observações</th><th>Criada em</th><th>Atualizada em</th>
-                </tr><tr data-colunas-motorista hidden>
-                    <th>ID da etapa</th><th>ID do transporte</th><th>Observações</th><th>Criada em</th><th>Status atual do transporte</th>
-                </tr><tr data-colunas-pedidos hidden>
-                    <th>ID do pedido</th><th>Número</th><th>Série</th><th>Data de emissão</th>
-                </tr><tr data-colunas-nfe hidden>
-                    <th>ID da NF-e</th><th>Número</th><th>Série</th>
                 </tr><tr data-colunas-tabela hidden></tr></thead>
                 <tbody id="transporte-linhas"></tbody>
             </table>

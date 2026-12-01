@@ -41,28 +41,29 @@ public class UsuariosController {
     public ModelAndView index(
             @RequestAttribute(name = "usuarioLogado", required = false) Usuario usuarioLogado,
             @RequestParam(name = "pagina", defaultValue = "1") int pagina,
-            @RequestParam(name = "busca", defaultValue = "") String busca) {
+            @RequestParam(name = "busca", defaultValue = "") String busca, @RequestParam(required = false) TipoUsuario tipo) {
         validarAdministrador(usuarioLogado);
         int numeroPagina = Math.max(1, pagina);
         busca = busca.strip();
         PageRequest paginacao = PageRequest.of(numeroPagina - 1, 10, Sort.by("id"));
-        Page<Usuario> usuarios = busca.isEmpty()
-                ? usuarioRepository.findAllByAtivo(true, paginacao)
-                : usuarioRepository.buscarAtivos(busca, paginacao);
+        boolean filtrado = !busca.isEmpty() || tipo != null;
+        Page<Usuario> usuarios = filtrado ? usuarioRepository.buscarAtivos(busca, tipo, paginacao)
+                : usuarioRepository.findAllByAtivo(true, paginacao);
         int ultimaPagina = Math.max(1, usuarios.getTotalPages());
         if (numeroPagina > ultimaPagina) {
-            return new ModelAndView("redirect:/usuarios?pagina=" + ultimaPagina).addObject("busca", busca);
+            return new ModelAndView("redirect:/usuarios?pagina=" + ultimaPagina).addObject("busca", busca).addObject("tipo", tipo);
         }
 
         ModelAndView mv = new ModelAndView("usuarios/index");
         mv.addObject("paginaAtiva", "usuarios");
         mv.addObject("tiposUsuario", TipoUsuario.values());
         mv.addObject("usuarios", usuarios.getContent());
-        mv.addObject("totalUsuarios", busca.isEmpty() ? usuarios.getTotalElements() : usuarioRepository.countByAtivo(true));
+        mv.addObject("totalUsuarios", filtrado ? usuarioRepository.countByAtivo(true) : usuarios.getTotalElements());
         mv.addObject("totalAdmins", usuarioRepository.contarAtivosPorTipo(TipoUsuario.ADMIN));
         mv.addObject("totalClientes", usuarioRepository.contarAtivosPorTipo(TipoUsuario.CLIENTE));
         mv.addObject("totalDevs", usuarioRepository.contarAtivosPorTipo(TipoUsuario.DEV));
         mv.addObject("busca", busca);
+        mv.addObject("tipoSelecionado", tipo);
         mv.addObject("paginaUsuarios", usuarios);
         mv.addObject("numeroPagina", numeroPagina);
         mv.addObject("primeiroRegistro", usuarios.getPageable().getOffset() + 1);

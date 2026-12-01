@@ -31,13 +31,13 @@ public interface UsuarioRepository extends CrudRepository<Usuario, Long> {
 
     @Query("""
             select u from Usuario u
-            where u.ativo = true and (
+            where u.ativo = true and (:tipo is null or u.tipo_usuario = :tipo) and (:busca = '' or
                 locate(lower(:busca), lower(concat(coalesce(u.nome, ''), ' ', coalesce(u.sobrenome, '')))) > 0
                 or locate(:busca, u.cpf) > 0
                 or locate(lower(:busca), lower(u.email)) > 0
             )
             """)
-    Page<Usuario> buscarAtivos(@Param("busca") String busca, Pageable pageable);
+    Page<Usuario> buscarAtivos(@Param("busca") String busca, @Param("tipo") TipoUsuario tipo, Pageable pageable);
 
     Iterable<Usuario> findAllByClienteIdIsNull();
 

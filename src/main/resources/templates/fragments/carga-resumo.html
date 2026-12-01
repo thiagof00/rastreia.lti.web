@@ -26,8 +26,8 @@
     <th:block th:fragment="status(status)" th:switch="${status?.name()}">
         <span th:case="'EM_ANDAMENTO'" class="badge badge-amber">Em viagem</span>
         <span th:case="'ENTREGUE'" class="badge badge-green">Concluída</span>
-        <span th:case="'ABERTO'" class="badge badge-gray">Aberta</span>
-        <span th:case="'CANCELADO'" class="badge badge-gray">Cancelada</span>
+        <span th:case="'ABERTO'" class="badge badge-blue">Aberta</span>
+        <span th:case="'CANCELADO'" class="badge badge-red">Cancelada</span>
         <span th:case="*" class="badge badge-gray">—</span>
     </th:block>
 </body>

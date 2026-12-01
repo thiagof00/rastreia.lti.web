@@ -63,16 +63,22 @@ public class EtapasController {
     EtapaTransporteRepository etapaTransporteRepository;
 
     @GetMapping("/etapas")
-    public ModelAndView index(@RequestParam(defaultValue = "1") int pagina) {
+    public ModelAndView index(@RequestParam(defaultValue = "1") int pagina,
+            @RequestParam(defaultValue = "") String busca, @RequestParam(required = false) Status_transporte status, @RequestParam(required = false) Long cargaId) {
         int numeroPagina = Math.max(1, pagina);
 
-        Page<Carga> cargas = cargaRepository.findAll(
-                PageRequest.of(numeroPagina - 1, 10, Sort.by(Sort.Direction.DESC, "id")));
+        busca = busca.strip();
+        boolean filtrado = !busca.isEmpty() || status != null || cargaId != null;
+        PageRequest paginacao = PageRequest.of(numeroPagina - 1, 10, Sort.by(Sort.Direction.DESC, "id"));
+        Page<Carga> cargas = filtrado
+                ? cargaRepository.buscarNaListagem(busca, status, cargaId, paginacao)
+                : cargaRepository.findAll(paginacao);
 
         int ultimaPagina = Math.max(1, cargas.getTotalPages());
 
         if (numeroPagina > ultimaPagina) {
-            return new ModelAndView("redirect:/etapas?pagina=" + ultimaPagina);
+            return new ModelAndView("redirect:/etapas?pagina=" + ultimaPagina)
+                    .addObject("busca", busca).addObject("status", status).addObject("cargaId", cargaId);
         }
 
         List<Long> ids = cargas.getContent().stream().map(Carga::getId).toList();
@@ -100,11 +106,14 @@ public class EtapasController {
         }).toList();
 
         ModelAndView mv = new ModelAndView("etapas/index");
+        mv.addObject("busca", busca);
+        mv.addObject("statusSelecionado", status);
+        mv.addObject("cargaId", cargaId);
         mv.addObject("paginaAtiva", "etapas");
         mv.addObject("linhas", linhas);
         mv.addObject("totalEtapas", etapaTransporteRepository.count());
-        mv.addObject("emTransito", cargaRepository.countByStatus(Status_transporte.EM_ANDAMENTO));
-        mv.addObject("concluidas", cargaRepository.countByStatus(Status_transporte.ENTREGUE));
+        mv.addObject("emTransito", etapaTransporteRepository.countByCargaStatus(Status_transporte.EM_ANDAMENTO));
+        mv.addObject("concluidas", etapaTransporteRepository.countByCargaStatus(Status_transporte.ENTREGUE));
         mv.addObject("totalCargas", cargas.getTotalElements());
         mv.addObject("paginaCargas", cargas);
         mv.addObject("numeroPagina", numeroPagina);
