@@ -46,6 +46,7 @@ public class TransportesPorClienteController {
 
     @GetMapping
     public List<TransporteLinha> gerar(@RequestAttribute Usuario usuarioLogado,
+            @RequestParam(required = false) Long transporteId,
             @RequestParam(required = false) Long cliente,
             @RequestParam(defaultValue = "todo") String periodo,
             @RequestParam(required = false) String mes,
@@ -73,7 +74,8 @@ public class TransportesPorClienteController {
         } catch (DateTimeParseException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um mês válido.");
         }
-        if ((!status.isEmpty() && !STATUS.contains(status)) || origem.length() > 100 || destino.length() > 100
+        if ((transporteId != null && transporteId <= 0)
+                || (!status.isEmpty() && !STATUS.contains(status)) || origem.length() > 100 || destino.length() > 100
                 || (inicio != null && (inicio.getYear() < 1000 || fim.getYear() > 9998))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Confira os valores dos filtros.");
         }
@@ -88,6 +90,10 @@ public class TransportesPorClienteController {
                 WHERE 1 = 1
                 """);
         var parametros = new MapSqlParameterSource();
+        if (transporteId != null) {
+            sql.append(" AND t.id = :transporteId");
+            parametros.addValue("transporteId", transporteId);
+        }
         if (cliente != null) {
             sql.append(" AND t.id_cliente = :cliente");
             parametros.addValue("cliente", cliente);
