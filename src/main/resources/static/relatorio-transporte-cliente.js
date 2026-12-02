@@ -38,14 +38,16 @@
             : 'O período considera a data de criação do transporte.';
         form.querySelector('.fields-grid').hidden = exigeTransporte;
         explicacaoPeriodo.hidden = exigeTransporte;
-        campos.transporteId.closest('label').hidden = !exigeTransporte;
-        campos.transporteId.disabled = !exigeTransporte;
+        const aceitaTransporte = porCliente || exigeTransporte;
+        campos.transporteId.closest('label').hidden = !aceitaTransporte;
+        campos.transporteId.disabled = !aceitaTransporte;
         campos.transporteId.required = exigeTransporte;
         gerar.textContent = porCliente ? 'Gerar relatório' : 'Consultar';
         gerar.disabled = porCliente && !clientesCarregados;
         filtros.querySelector('h2').textContent = cartao.querySelector('h3').textContent;
         erro.textContent = '';
         filtros.showModal();
+        if (aceitaTransporte) campos.transporteId.focus();
         if (!porCliente || clientesCarregados || carregandoClientes) return;
         carregandoClientes = true;
         try {
@@ -100,12 +102,13 @@
         }[dados.get('periodo')];
         const resumo = exigeTransporte ? 'Transporte #' + dados.get('transporteId')
             : porCliente ? [
+                dados.get('transporteId') ? 'Transporte #' + dados.get('transporteId') : null,
                 campos.cliente.selectedOptions[0].text,
                 periodo,
                 'Status: ' + campos.status.selectedOptions[0].text,
                 'Origem: ' + (campos.origem.value.trim() || 'Todas'),
                 'Destino: ' + (campos.destino.value.trim() || 'Todos')
-            ].join(' · ') : periodo;
+            ].filter(Boolean).join(' · ') : periodo;
 
         gerando = true;
         gerar.disabled = true;
@@ -114,7 +117,9 @@
             const parametros = new URLSearchParams();
             let endereco = form.action;
             if (porCliente) {
-                for (const [nome, valor] of dados) parametros.set(nome, valor);
+                for (const [nome, valor] of dados) {
+                    if (nome !== 'transporteId' || valor) parametros.set(nome, valor);
+                }
             } else {
                 endereco += '/tabelas/' + tipo;
                 if (exigeTransporte) {
