@@ -27,9 +27,11 @@ import rastreia.lti.web.models.Nfe;
 import rastreia.lti.web.models.Po;
 import rastreia.lti.web.models.Usuario;
 import rastreia.lti.web.models.enums.Status_transporte;
+import rastreia.lti.web.models.records.SolicitacaoCargaRequest;
 import rastreia.lti.web.repository.CargaRepository;
 import rastreia.lti.web.repository.EtapaTransporteRepository;
 import rastreia.lti.web.service.AutenticacaoService;
+import rastreia.lti.web.service.CargaService;
 import rastreia.lti.web.service.LimitadorDeRequisicoes;
 
 @RestController
@@ -44,6 +46,9 @@ public class RestAppController {
 
     @Autowired
     EtapaTransporteRepository etapaTransporteRepository;
+
+    @Autowired
+    CargaService cargaService;
 
     public record LoginRequest(String usuario, String senha) {
 
@@ -215,6 +220,19 @@ public class RestAppController {
                 : cargaRepository.findByClienteIdAndStatusOrderByCriadoEmDesc(idCliente, status);
 
         return cargas.stream().map(CargaDTO::from).toList();
+    }
+
+    @PostMapping("/cargas/solicitar")
+    public ResponseEntity<?> solicitarCarga(
+            @RequestBody SolicitacaoCargaRequest req,
+            HttpServletRequest request) {
+        Usuario usuario = (Usuario) request.getAttribute("usuarioLogado");
+        try {
+            cargaService.solicitar(usuario, req);
+            return ResponseEntity.status(HttpStatus.CREATED).build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 
     @GetMapping("/cargas/{id}")

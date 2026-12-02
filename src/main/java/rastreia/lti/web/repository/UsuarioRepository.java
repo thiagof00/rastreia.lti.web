@@ -52,4 +52,7 @@ public interface UsuarioRepository extends CrudRepository<Usuario, Long> {
 
     Iterable<Usuario> findAllByClienteIdIsNullAndAtivo(boolean ativo);
 
+    @Query("select u from Usuario u where u.cliente is null and u.ativo = true and u.tipo_usuario = :tipo")
+    Iterable<Usuario> findDisponiveisPorTipo(@Param("tipo") TipoUsuario tipo);
+
 }
