@@ -96,7 +96,7 @@ public class UsuariosController {
             mensagem = "Confira os dados informados no formulário.";
         } else {
             try {
-                usuarioService.cadastrar(dados);
+                usuarioService.cadastrar(dados, usuarioLogado.getId());
                 redirect.addFlashAttribute("sucesso", "Usuário cadastrado com sucesso.");
                 return new ModelAndView("redirect:/novo-usuario");
             } catch (IllegalArgumentException e) {
