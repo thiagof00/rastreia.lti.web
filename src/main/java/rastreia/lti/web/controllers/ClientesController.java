@@ -12,6 +12,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import rastreia.lti.web.models.Cliente;
+import rastreia.lti.web.models.TipoUsuario;
 import rastreia.lti.web.models.enums.Status_transporte;
 import rastreia.lti.web.repository.ClienteRepository;
 import rastreia.lti.web.repository.UsuarioRepository;
@@ -65,7 +66,7 @@ public class ClientesController {
         ModelAndView mv = new ModelAndView("clientes/formNewCliente");
 
         mv.addObject("clienteForm", new Cliente());
-        mv.addObject("usuarios", usuarioRepository.findAllByClienteIdIsNullAndAtivo(true));
+        mv.addObject("usuarios", usuarioRepository.findDisponiveisPorTipo(TipoUsuario.CLIENTE));
         return mv;
     }
 
@@ -79,6 +80,7 @@ public class ClientesController {
             ModelAndView mv = new ModelAndView("clientes/formNewCliente");
             mv.addObject("paginaAtiva", "clientes");
             mv.addObject("clienteForm", cliente);
+            mv.addObject("usuarios", usuarioRepository.findDisponiveisPorTipo(TipoUsuario.CLIENTE));
             mv.addObject("erro", "Erro ao cadastrar: " + e.getMessage());
             return mv;
         }
