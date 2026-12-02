@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout(~{::content})}">
+<body>
+    <th:block th:fragment="content">
+        <header class="topbar">
+            <div class="topbar-left"><div class="page-title">Auditoria de usuários</div></div>
+        </header>
+        <main class="content">
+            <section class="card lista-paginada">
+                <div class="card-header">
+                    <form class="card-actions" method="get" th:action="@{/auditoria-usuarios}">
+                        <label>Usuário afetado
+                            <input type="number" name="usuario" min="1" placeholder="ID" th:value="${usuario}">
+                        </label>
+                        <label>Ação
+                            <select name="acao" class="filter-select">
+                                <option value="">Todas</option>
+                                <option value="CADASTRO" th:selected="${acao == 'CADASTRO'}">Cadastro</option>
+                                <option value="EDICAO" th:selected="${acao == 'EDICAO'}">Edição</option>
+                                <option value="MUDANCA_PERFIL" th:selected="${acao == 'MUDANCA_PERFIL'}">Mudança de perfil</option>
+                            </select>
+                        </label>
+                        <label>De <input type="date" name="inicio" th:value="${inicio}"></label>
+                        <label>Até <input type="date" name="fim" th:value="${fim}"></label>
+                        <button class="btn btn-outline" type="submit">Filtrar</button>
+                    </form>
+                </div>
+                <p class="alert alert-error show" th:if="${erroPeriodo}" th:text="${erroPeriodo}" role="alert"></p>
+                <div class="table-wrap" th:if="${eventos != null}">
+                    <table>
+                        <thead><tr>
+                            <th scope="col">Data e hora</th><th scope="col">Responsável (ID)</th>
+                            <th scope="col">Usuário afetado (ID)</th><th scope="col">Ação</th>
+                            <th scope="col">Detalhes</th>
+                        </tr></thead>
+                        <tbody>
+                            <tr th:each="evento : ${eventos.content}">
+                                <td th:text="${#temporals.format(evento.ocorridoEm, 'dd/MM/yyyy HH:mm:ss')}"></td>
+                                <td th:text="${evento.responsavelId}"></td>
+                                <td th:text="${evento.usuarioId}"></td>
+                                <td th:text="${evento.acao == 'CADASTRO' ? 'Cadastro' : (evento.acao == 'EDICAO' ? 'Edição' : 'Mudança de perfil')}"></td>
+                                <td th:text="${evento.detalhes}"></td>
+                            </tr>
+                            <tr th:if="${eventos.empty}"><td colspan="5">Nenhum evento encontrado.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pagination" th:if="${eventos != null}">
+                    <span th:text="|${eventos.totalElements} evento(s)|"></span>
+                    <div class="pagination-btns">
+                        <a class="btn btn-outline" th:if="${eventos.hasPrevious()}"
+                            th:href="@{/auditoria-usuarios(pagina=${eventos.number - 1},usuario=${usuario},acao=${acao},inicio=${inicio},fim=${fim})}">Anterior</a>
+                        <a class="btn btn-outline" th:if="${eventos.hasNext()}"
+                            th:href="@{/auditoria-usuarios(pagina=${eventos.number + 1},usuario=${usuario},acao=${acao},inicio=${inicio},fim=${fim})}">Próxima</a>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </th:block>
+</body>
+</html>

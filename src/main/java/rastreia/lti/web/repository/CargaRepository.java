@@ -27,8 +27,7 @@ public interface CargaRepository extends JpaRepository<Carga, Long> {
     @EntityGraph(attributePaths = { "invoices", "notas", "pos" })
     List<Carga> findByClienteIdAndStatusOrderByCriadoEmDesc(Long idCliente, Status_transporte status);
 
-    @EntityGraph(attributePaths = { "invoices", "notas", "pos", "etapas", "etapas.caminhao", "etapas.carreta",
-            "etapas.motorista" })
+    @EntityGraph(attributePaths = { "invoices", "notas", "pos" })
     Optional<Carga> findByIdAndClienteId(Long id, Long clienteId);
 
     @EntityGraph(attributePaths = { "invoices", "notas", "pos" })

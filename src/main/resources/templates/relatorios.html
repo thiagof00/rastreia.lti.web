@@ -22,6 +22,26 @@
         </header>
 
         <main class="content rel-content">
+            <section class="card" aria-labelledby="diagnostico-titulo"
+                th:if="${usuarioLogado?.ativo == true and usuarioLogado?.tipo_usuario?.name() == 'DEV'}">
+                <div class="card-header">
+                    <h2 id="diagnostico-titulo" class="card-title">Diagnóstico do sistema</h2>
+                    <div class="card-actions">
+                        <a class="btn btn-outline" th:href="@{/auditoria-usuarios}">Auditoria de usuários</a>
+                        <button id="diagnostico-consultar" class="btn btn-outline" type="button"
+                            th:data-url="@{/relatorios/diagnostico}">Verificar sistema</button>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table aria-labelledby="diagnostico-titulo">
+                        <tbody>
+                            <tr><th scope="row">Versão da aplicação</th><td id="diagnostico-versao">Aguardando verificação</td></tr>
+                            <tr><th scope="row">Conexão com o banco</th><td id="diagnostico-banco">Aguardando verificação</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pagination"><span id="diagnostico-mensagem" role="status">Verificação manual.</span></div>
+            </section>
 
             <!-- Resumo -->
             <div class="stats-row" style="grid-template-columns: repeat(2, minmax(0, 1fr))">
@@ -384,6 +404,28 @@
         </style>
 
         <script>
+            const botaoDiagnostico = document.getElementById('diagnostico-consultar');
+            botaoDiagnostico?.addEventListener('click', async () => {
+                const mensagem = document.getElementById('diagnostico-mensagem');
+                botaoDiagnostico.disabled = true;
+                mensagem.textContent = 'Verificando…';
+                try {
+                    const resposta = await fetch(botaoDiagnostico.dataset.url, {
+                        headers: { Accept: 'application/json' },
+                        redirect: 'error'
+                    });
+                    if (!resposta.ok) throw new Error('Consulta indisponível');
+                    const dados = await resposta.json();
+                    document.getElementById('diagnostico-versao').textContent = dados.versao;
+                    document.getElementById('diagnostico-banco').textContent =
+                        dados.bancoDisponivel ? 'Conexão disponível' : 'Conexão indisponível';
+                    mensagem.textContent = 'Verificado às ' + new Date().toLocaleTimeString('pt-BR');
+                } catch {
+                    mensagem.textContent = 'Não foi possível verificar. Os dados exibidos podem estar desatualizados.';
+                } finally {
+                    botaoDiagnostico.disabled = false;
+                }
+            });
             let relCurrentTab = 'all';
 
             function relSetTab(tab, el) {
