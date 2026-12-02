@@ -92,11 +92,6 @@
                     th:classappend="${paginaAtiva == 'relatorios'} ? 'active'">
                     <a th:href="@{/relatorios}"><i class="ti ti-file-description"></i> Relatórios </a>
                 </div>
-                <div class="nav-item" data-tooltip="Auditoria de usuários"
-                    th:if="${usuarioLogado?.tipo_usuario?.name() == 'DEV'}"
-                    th:classappend="${paginaAtiva == 'auditoria'} ? 'active'">
-                    <a th:href="@{/auditoria-usuarios}"><i class="ti ti-history"></i> Auditoria de usuários</a>
-                </div>
             </nav>
 
             <div class="sb-bottom">
