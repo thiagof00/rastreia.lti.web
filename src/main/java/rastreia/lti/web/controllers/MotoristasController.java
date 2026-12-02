@@ -65,12 +65,23 @@ public class MotoristasController {
     @GetMapping("/novo-motorista")
     public ModelAndView novoMotorista() {
         ModelAndView mv = new ModelAndView("motoristas/formNewMotorista");
-        mv.addObject("motoristaForm", new Motorista());
+        Motorista motorista = new Motorista();
+        motorista.setStatus(Status_motorista.OCIOSO);
+        mv.addObject("motoristaForm", motorista);
         return mv;
     }
 
     @PostMapping("/novo-motorista")
     public Object saveMotorista(@ModelAttribute("motoristaForm") Motorista motorista) {
+        if (motorista.getStatus() == Status_motorista.EM_VIAGEM) {
+            motorista.setStatus(Status_motorista.OCIOSO);
+            return new ModelAndView("motoristas/formNewMotorista")
+                    .addObject("motoristaForm", motorista)
+                    .addObject("erro", "O status Em viagem é definido pelo fluxo de cargas.");
+        }
+        if (motorista.getStatus() == null) {
+            motorista.setStatus(Status_motorista.OCIOSO);
+        }
         try {
             motoristaRepository.save(motorista);
             return "redirect:/motoristas";
@@ -99,12 +110,17 @@ public class MotoristasController {
         ModelAndView mv = new ModelAndView("motoristas/formNewMotorista");
         Motorista motoristaEncontrado = motoristaRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (motoristaEncontrado.getStatus() != Status_motorista.EM_VIAGEM && motorista.getStatus() != null) {
+            if (motorista.getStatus() == Status_motorista.EM_VIAGEM) {
+                return mv.addObject("motoristaForm", motoristaEncontrado)
+                        .addObject("erro", "O status Em viagem é definido pelo fluxo de cargas.");
+            }
+            motoristaEncontrado.setStatus(motorista.getStatus());
+        }
         motoristaEncontrado.setNome(motorista.getNome());
         motoristaEncontrado.setSobrenome(motorista.getSobrenome());
         motoristaEncontrado.setCpf(motorista.getCpf());
         motoristaEncontrado.setCnh(motorista.getCnh());
-        motoristaEncontrado.setStatus(motorista.getStatus());
-        System.out.println("id: " + id);
         try {
             motoristaRepository.save(motoristaEncontrado);
             redirect.addFlashAttribute("sucesso", "Motorista alterado com sucesso");

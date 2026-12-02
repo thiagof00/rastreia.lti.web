@@ -27,6 +27,7 @@
                 </div>
 
                 <div class="form-card-body">
+                    <div class="alert alert-error show" role="alert" th:if="${erro}" th:text="${erro}"></div>
                     <div class="form-divider"><span>Identificação</span></div>
                     <div class="fields-grid">
                         <div class="field">
@@ -71,28 +72,16 @@
 
                     </div>
 
-                    <!-- <div class=" form-divider"><span>Status</span>
-                </div>
-                <div class="field">
-                    <label class="field-label">Status inicial <span class="req">*</span></label>
-                    <div class="radio-group">
-                        <div class="radio-option status-ocioso">
-                            <input type="radio" name="status-caminhao" id="sc-ocioso" checked>
-                            <label class="radio-label" for="sc-ocioso"><i class="ti ti-circle-check"></i>
-                                Ocioso</label>
-                        </div>
-                        <div class="radio-option status-manut">
-                            <input type="radio" name="status-caminhao" id="sc-manut">
-                            <label class="radio-label" for="sc-manut"><i class="ti ti-tool"></i> Em
-                                manutenção</label>
-                        </div>
-                        <div class="radio-option status-viagem">
-                            <input type="radio" name="status-caminhao" id="sc-viagem">
-                            <label class="radio-label" for="sc-viagem"><i class="ti ti-route"></i> Em
-                                viagem</label>
-                        </div>
+                    <div class="form-divider"><span>Status</span></div>
+                    <div class="field" th:with="emViagem=${motoristaForm.status?.name() == 'EM_VIAGEM'}">
+                        <label class="field-label" for="status">Status <span class="req">*</span></label>
+                        <select class="field-select" th:field="*{status}" th:disabled="${emViagem}" required>
+                            <option value="OCIOSO">Ocioso</option>
+                            <option value="OCUPADO">Ocupado</option>
+                            <option th:if="${emViagem}" value="EM_VIAGEM">Em viagem</option>
+                        </select>
+                        <div class="field-hint" th:if="${emViagem}">O status é atualizado pelo fluxo de cargas.</div>
                     </div>
-                </div> -->
                 </div>
 
                 <div class="form-footer">
