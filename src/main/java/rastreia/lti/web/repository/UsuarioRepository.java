@@ -3,6 +3,7 @@ package rastreia.lti.web.repository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
 
@@ -11,6 +12,14 @@ import rastreia.lti.web.models.TipoUsuario;
 import java.util.Collection;
 
 public interface UsuarioRepository extends CrudRepository<Usuario, Long> {
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO auditoria_usuarios (ocorrido_em, responsavel_id, usuario_id, acao, detalhes)
+            VALUES (CURRENT_TIMESTAMP, :responsavel, :usuario, :acao, :detalhes)
+            """, nativeQuery = true)
+    void registrarAuditoria(@Param("responsavel") Long responsavel, @Param("usuario") Long usuario,
+            @Param("acao") String acao, @Param("detalhes") String detalhes);
 
     Usuario findByEmail(String email);
 

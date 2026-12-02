@@ -4,6 +4,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Objects;
 
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -26,6 +28,11 @@ public class UsuarioService {
 
     @Transactional
     public Usuario cadastrar(Usuario dados) {
+        return cadastrar(dados, null);
+    }
+
+    @Transactional
+    public Usuario cadastrar(Usuario dados, Long responsavelId) {
         validarCamposObrigatorios(dados);
 
         Usuario novoUsuario = new Usuario();
@@ -45,7 +52,12 @@ public class UsuarioService {
         novoUsuario.setSenha(autenticacaoService.encodarSenha(novoUsuario.getSenha()));
         novoUsuario.setCriadoEm(LocalDateTime.now());
 
-        return usuarioRepository.save(novoUsuario);
+        Usuario salvo = usuarioRepository.save(novoUsuario);
+        if (responsavelId != null) {
+            usuarioRepository.registrarAuditoria(responsavelId, salvo.getId(), "CADASTRO",
+                    "Perfil inicial: " + salvo.getTipo_usuario());
+        }
+        return salvo;
     }
 
     public void validarCamposObrigatorios(Usuario usuario) {
@@ -110,6 +122,7 @@ public class UsuarioService {
     @Transactional
     public void editar(Long id, Usuario dados, Long administradorId) {
         Usuario usuario = buscarParaEdicao(id);
+        var camposAlterados = new ArrayList<String>();
         String nome = dados.getNome() == null ? "" : dados.getNome().trim();
         String sobrenome = dados.getSobrenome() == null ? "" : dados.getSobrenome().trim();
         String email = dados.getEmail() == null ? "" : dados.getEmail().trim();
@@ -132,6 +145,7 @@ public class UsuarioService {
             if (usuarioRepository.existsByEmailIgnoreCaseAndIdNot(email, id)) {
                 throw new IllegalArgumentException("Este e-mail já está cadastrado.");
             }
+            if (!Objects.equals(email, usuario.getEmail())) camposAlterados.add("E-mail");
             usuario.setEmail(email);
         }
         if (!cpf.equals(usuario.getCpf())) {
@@ -142,12 +156,21 @@ public class UsuarioService {
             if (usuarioRepository.existsByCpfInAndIdNot(List.of(numeros, formatado), id)) {
                 throw new IllegalArgumentException("Este CPF já está cadastrado.");
             }
+            if (!Objects.equals(numeros, usuario.getCpf())) camposAlterados.add("CPF");
             usuario.setCpf(numeros);
         }
+        if (!Objects.equals(nome, usuario.getNome())) camposAlterados.add("Nome");
+        if (!Objects.equals(sobrenome, usuario.getSobrenome())) camposAlterados.add("Sobrenome");
+        boolean perfilAlterado = dados.getTipo_usuario() != usuario.getTipo_usuario();
+        if (perfilAlterado) camposAlterados.add("Perfil: " + usuario.getTipo_usuario() + " → " + dados.getTipo_usuario());
         usuario.setNome(nome);
         usuario.setSobrenome(sobrenome);
         usuario.setTipo_usuario(dados.getTipo_usuario());
         usuarioRepository.save(usuario);
+        if (!camposAlterados.isEmpty()) {
+            usuarioRepository.registrarAuditoria(administradorId, id,
+                    perfilAlterado ? "MUDANCA_PERFIL" : "EDICAO", String.join(", ", camposAlterados));
+        }
     }
 
     public void validarSenha(String senha) {
